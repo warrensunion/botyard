@@ -1,0 +1,19 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# firmware build output
+/build/
+
+# rust
+target/
+
+# claude code
+.claude/worktrees/
+.claude/settings.local.json
