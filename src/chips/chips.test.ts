@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { haveToolchain } from '../../tests/bench.ts'
 import { compileSketch } from './compile/compile.ts'
 import { findPrototypes } from './compile/prototypes.ts'
+import { isOwnPage } from './compile/server.ts'
 import { parseHex } from './hex.ts'
 
 describe('hex files', () => {
@@ -45,5 +46,17 @@ describe.runIf(haveToolchain)('compiler', () => {
     for (const line of ['#include "C:/secret.txt"', '#include </etc/passwd>', '#include "../../x.h"', 'asm(".incbin \\"x\\"");']) {
       expect(await compileSketch(`${line}\nvoid setup() {}\nvoid loop() {}\n`)).toMatchObject({ ok: false, diagnostics: [{ line: 1 }] })
     }
+  })
+})
+
+describe('compile endpoint', () => {
+  const ok = { host: 'localhost:5173', origin: 'http://localhost:5173', 'content-type': 'application/json' }
+  it('answers only its own page on this computer', () => {
+    expect(isOwnPage(ok)).toBe(true)
+    expect(isOwnPage({ ...ok, origin: 'https://evil.example' })).toBe(false)
+    expect(isOwnPage({ host: ok.host, 'content-type': ok['content-type'] })).toBe(false)
+    expect(isOwnPage({ ...ok, 'content-type': 'text/plain' })).toBe(false)
+    // Another site's name pointed at this computer.
+    expect(isOwnPage({ ...ok, host: 'evil.example:5173', origin: 'http://evil.example:5173' })).toBe(false)
   })
 })

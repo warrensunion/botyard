@@ -20,6 +20,10 @@ export interface Probe {
   unit: string
   /** Suggested graph range. */
   range: [number, number]
+  /** A level worth drawing on the graph, such as a reset threshold. */
+  mark?: { value: number; label: string }
+  /** True if it can change within a physics step, so graphs should read it after every circuit slice. */
+  fast?: boolean
   read(): number
 }
 
@@ -54,7 +58,7 @@ export interface DeviceContext {
   readonly now: number
   after(seconds: number, run: () => void): void
   report(severity: Severity, message: string): void
-  probe(name: string, label: string, unit: string, range: [number, number], read: () => number): void
+  probe(name: string, label: string, unit: string, range: [number, number], read: () => number, extra?: Pick<Probe, 'mark' | 'fast'>): void
   /** Only usable once the run has started, not while the device is being made. */
   readonly physics: PhysicsEngine
 }

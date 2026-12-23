@@ -1,0 +1,203 @@
+// Everything the page knows about the current run. Owns the simulation worker.
+import type { Diagnostic } from '../chips/compile/compile.ts'
+import { parseHex } from '../chips/hex.ts'
+import type { RobotFile, TaskFile } from '../core/format.ts'
+import type { GoalReport } from '../sim/goals.ts'
+import type { FromWorker, ToWorker } from '../sim/protocol.ts'
+import type { SimEvent } from '../sim/simulation.ts'
+import { EXAMPLES, type Example } from './examples.ts'
+import { Traces } from './traces.ts'
+
+export type Build =
+  | { state: 'shipped' }
+  | { state: 'building' }
+  | { state: 'built'; flashBytes: number; ramBytes: number }
+  | { state: 'failed'; message: string; diagnostics: Diagnostic[] }
+
+export interface State {
+  example: Example
+  robot: RobotFile
+  seed: number
+  rate: number
+  sketch: string
+  /** The sketch now on the chip. Differs from `sketch` while there are edits to upload. */
+  uploaded: string
+  build: Build
+  phase: 'loading' | 'ready' | 'failed'
+  error: string | null
+  playing: boolean
+  time: number
+  speed: number | null
+  goal: GoalReport | null
+  events: SimEvent[]
+  serial: string
+  traces: Traces
+}
+
+export interface Loaded { robot: RobotFile; task: TaskFile; bodies: string[]; poses: Float32Array }
+
+const SERIAL_KEEP = 20_000
+/** How often numbers on the page change. The 3D view and graphs update every frame regardless. */
+const TEXT_MS = 100
+
+const starting = (example: Example): State => ({
+  example, robot: example.robot, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
+  phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '', traces: new Traces([]),
+})
+
+export class Session {
+  state: State
+  onLoaded: ((loaded: Loaded) => void) | null = null
+  onPoses: ((poses: Float32Array, traces: Traces) => void) | null = null
+  readonly drawHooks = new Set<() => void>()
+
+  private readonly worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' })
+  private readonly listeners = new Set<() => void>()
+  private run = 0
+  private hex: string
+  private loaded: Loaded | null = null
+  private lastText = 0
+  /** Arrived since the page's text last changed. */
+  private waiting: Partial<State> = {}
+
+  constructor() {
+    const asked = new URLSearchParams(location.search).get('example')
+    const example = EXAMPLES.find((e) => e.id === asked) ?? EXAMPLES[0]!
+    this.state = starting(example)
+    this.hex = example.hex
+    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data)
+    this.worker.onerror = (e) => this.set({ phase: 'failed', playing: false, error: e.message || 'The simulation could not start' })
+    this.load(false)
+  }
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+  readonly get = () => this.state
+
+  private set(change: Partial<State>): void {
+    this.state = { ...this.state, ...change }
+    for (const l of this.listeners) l()
+  }
+
+  private send(message: ToWorker): void {
+    this.worker.postMessage(message)
+  }
+
+  /** Puts the robot back at the start with the program now on the chip. */
+  private load(play: boolean): void {
+    this.waiting = {}
+    this.set({ phase: 'loading', error: null, playing: false, time: 0, speed: null, events: [], serial: '' })
+    const { robot, seed, example } = this.state
+    this.send({ type: 'load', run: ++this.run, robot, task: example.task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
+  }
+
+  /** Lets the 3D view catch up if it was created after the robot loaded. */
+  replayLoaded(): void {
+    if (this.loaded) this.onLoaded?.(this.loaded)
+  }
+
+  private receive(m: FromWorker): void {
+    if (m.run !== this.run) return
+    if (m.type === 'failed') return this.set({ phase: 'failed', playing: false, error: m.message })
+    if (m.type === 'ready') {
+      this.loaded = { robot: this.state.robot, task: m.task, bodies: m.bodies, poses: m.poses }
+      this.set({ phase: 'ready', traces: new Traces(m.probes) })
+      this.onLoaded?.(this.loaded)
+      for (const draw of this.drawHooks) draw()
+      return
+    }
+    const { traces } = this.state
+    traces.push(m.samples)
+    if (this.loaded) this.loaded.poses = m.poses
+    this.onPoses?.(m.poses, traces)
+    for (const draw of this.drawHooks) draw()
+
+    const w = this.waiting
+    w.time = m.time
+    w.speed = m.speed
+    w.goal = m.goal
+    if (m.serial) w.serial = ((w.serial ?? this.state.serial) + m.serial).slice(-SERIAL_KEEP)
+    if (m.events.length) w.events = [...(w.events ?? this.state.events), ...m.events].slice(-200)
+    const now = performance.now()
+    if (now - this.lastText < TEXT_MS && m.playing === this.state.playing && !m.events.length) return
+    this.lastText = now
+    this.waiting = {}
+    this.set({ ...w, playing: m.playing })
+  }
+
+  toggle(): void {
+    if (this.state.phase !== 'ready') return
+    if (this.state.playing) this.send({ type: 'pause' })
+    // After a verdict there is nothing left to watch, so running again means starting again.
+    else if (this.state.goal && this.state.goal.outcome !== 'running') this.load(true)
+    else this.send({ type: 'play' })
+  }
+
+  restart(): void {
+    this.load(this.state.playing)
+  }
+
+  setSeed(seed: number): void {
+    this.set({ seed: Math.max(0, Math.min(999, Math.round(seed) || 0)) })
+    this.load(this.state.playing)
+  }
+
+  setRate(rate: number): void {
+    this.set({ rate })
+    this.send({ type: 'rate', rate })
+  }
+
+  /** Swaps one part for another with the same connections. */
+  swap(instance: string, part: string): void {
+    const { robot, playing } = this.state
+    this.set({ robot: { ...robot, parts: { ...robot.parts, [instance]: { ...robot.parts[instance], part } } } })
+    this.load(playing)
+  }
+
+  choose(id: string): void {
+    const example = EXAMPLES.find((e) => e.id === id)
+    if (!example) return
+    const url = new URL(location.href)
+    url.searchParams.set('example', id)
+    history.replaceState(null, '', url)
+    this.hex = example.hex
+    this.set({ ...starting(example), rate: this.state.rate, traces: this.state.traces })
+    this.load(false)
+  }
+
+  edit(sketch: string): void {
+    this.set({ sketch })
+  }
+
+  sendSerial(text: string): void {
+    this.send({ type: 'serial', text })
+  }
+
+  /** Compiles the sketch, puts it on the chip and runs it from the start. */
+  async upload(): Promise<void> {
+    const { sketch, example, build } = this.state
+    if (build.state === 'building') return
+    this.set({ build: { state: 'building' } })
+    const failed = (message: string, diagnostics: Diagnostic[] = []) => this.set({ build: { state: 'failed', message, diagnostics } })
+    try {
+      const response = await fetch('/api/compile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source: sketch }) })
+      if (this.state.example !== example) return
+      const isJson = response.headers.get('content-type')?.includes('application/json')
+      if (!isJson) return failed('There is no compiler here. Run botyard on your own computer to change the code.')
+      const result = await response.json()
+      if (!response.ok) return failed(result.error)
+      if (!result.ok) return failed(`${result.diagnostics.length === 1 ? 'One error' : `${result.diagnostics.length} errors`}. The robot still has the last program that worked.`, result.diagnostics)
+      this.hex = result.hex
+      this.set({ uploaded: sketch, build: { state: 'built', flashBytes: result.flashBytes, ramBytes: result.ramBytes } })
+      this.load(true)
+    } catch {
+      failed('Could not reach the compiler. Is the botyard server still running?')
+    }
+  }
+
+  dispose(): void {
+    this.worker.terminate()
+  }
+}

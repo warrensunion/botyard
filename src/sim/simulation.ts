@@ -65,6 +65,8 @@ export class Simulation {
   private readonly goals: GoalTracker
   private readonly hz: number
   private readonly cyclesPerStep: number
+  /** Called after every circuit slice, for graphs that must not miss a brief dip. */
+  onSlice: (() => void) | null = null
   private slice = 0
   private started = false
 
@@ -144,7 +146,7 @@ export class Simulation {
         sim.schedule(sim.cycle + Math.max(0, Math.round(seconds * sim.hz)), run)
       },
       report: (severity, message) => sim.report(severity, id, message),
-      probe: (name, label, unit, range, read) => sim.probes.push({ id: `${id}.${name}`, label, unit, range, read }),
+      probe: (name, label, unit, range, read, extra) => sim.probes.push({ id: `${id}.${name}`, label, unit, range, read, ...extra }),
       get physics() {
         return sim.physics
       },
@@ -183,6 +185,7 @@ export class Simulation {
         this.circuit.advance(dt)
         for (const { device } of this.devices) device.afterSlice?.(dt)
         this.wiring.poll(this.circuit.v)
+        this.onSlice?.()
       }
       this.slice = pinChanged ? shortest : Math.min(longest, this.slice * 2)
       if (pinChanged) this.board!.syncPins!()

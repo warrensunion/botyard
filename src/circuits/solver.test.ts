@@ -104,3 +104,18 @@ describe('circuit solver against hand calculations', () => {
     expect(c.v[3]! - c.v[2]!).toBeCloseTo(8, 6)
   })
 })
+
+describe('regulator at the edge of conducting', () => {
+  it('settles for every input voltage, new or falling', () => {
+    // Input behind a sagging battery, output held up by its capacitor, as when motors switch.
+    for (let start = 3; start <= 9; start += 0.01) {
+      const battery = new Source(1, 0, start, 1.25)
+      const circuit = new Circuit(3, [battery, new Capacitor(1, 0, 47e-6, start - 0.4), new Capacitor(2, 0, 47e-6, 3.9), new Regulator(1, 2, 0, 5, 0.93, 0.17, 0.006), new Resistor(2, 0, 111)], [0])
+      for (let i = 0; i < 200; i++) {
+        battery.volts = start + (i % 20 < 10 ? 0 : -0.8)
+        circuit.advance(1e-5 * (1 + (i % 7)))
+      }
+      expect(circuit.unsettled, `starting at ${start.toFixed(2)} V`).toBe(0)
+    }
+  })
+})

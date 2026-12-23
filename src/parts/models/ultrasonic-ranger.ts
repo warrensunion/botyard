@@ -25,6 +25,7 @@ export const ultrasonicRanger: DeviceFactory = (ctx) => {
   ctx.add(new Resistor(ctx.node('VCC'), ctx.node('GND'), 5 / ctx.param('amps')))
   const supply = () => ctx.volts('VCC', 'GND')
   let powered = false
+  let complained = false
   let busy = false
   let raisedAt = 0
   let last = 0
@@ -58,7 +59,10 @@ export const ultrasonicRanger: DeviceFactory = (ctx) => {
   ctx.input('TRIG', () => 2, (high) => {
     if (high) raisedAt = ctx.now
     // One chip cycle of slack: delayMicroseconds(10) is not exact to the cycle.
-    else if (powered && !busy && ctx.now - raisedAt >= ctx.param('triggerSeconds') - 1e-7) ping()
+    else if (!powered) {
+      if (!complained) ctx.report('warning', `Asked to measure with only ${supply().toFixed(1)} V. It needs ${ctx.param('minVolts')} V, so it never answers`)
+      complained = true
+    } else if (!busy && ctx.now - raisedAt >= ctx.param('triggerSeconds') - 1e-7) ping()
   })
 
   return {

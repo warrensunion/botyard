@@ -4,4 +4,4 @@ A browser sandbox where you build a robot from real components, tell an AI what 
 
 The AI writes real firmware. It runs on an emulated Arduino or Pico, which drives simulated circuits and motors, which move the robot in a physics engine. You can also import CAD parts or make your own.
 
-**Status:** just started. Nothing works yet. The plan is in [docs/KICKOFF.md](docs/KICKOFF.md).
+**Status:** just started. The first robot works. See [docs/STATUS.md](docs/STATUS.md) for how to run it and what is missing.

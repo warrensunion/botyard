@@ -17,7 +17,7 @@ const battery = (cellVolts: (ctx: DeviceContext, charge: number) => number): Dev
     sum += now * dt
     seconds += dt
   }
-  ctx.probe('volts', 'Battery', 'V', [0, 9], () => ctx.volts('+', '-'))
+  ctx.probe('volts', 'Battery', 'V', [0, 9], () => ctx.volts('+', '-'), { fast: true })
   ctx.probe('amps', 'Battery current', 'A', [0, 4], () => amps)
   return {
     endStep() {

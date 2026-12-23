@@ -14,8 +14,13 @@
   },
   "dependencies": {
     "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
     "@mujoco/mujoco": "4.2.0",
     "avr8js": "0.21.1",
     "codemirror": "^6.0.2",

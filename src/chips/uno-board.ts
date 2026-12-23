@@ -12,7 +12,7 @@ export const unoBoard: DeviceFactory = (ctx, program) => {
   ctx.add(new Capacitor(rail, gnd, ctx.param('bulkFarads')))
   ctx.add(new Resistor(rail, gnd, ctx.param('regulatorVolts') / ctx.param('idleAmps')))
   const railVolts = () => ctx.volts('5V', 'GND')
-  ctx.probe('rail', '5 V rail', 'V', [0, 6], railVolts)
+  ctx.probe('rail', '5 V rail', 'V', [0, 6], railVolts, { fast: true, mark: { value: ctx.param('brownOutVolts'), label: `resets below ${ctx.param('brownOutVolts')} V` } })
   ctx.probe('running', 'Chip running', '', [0, 1], () => (chip.held ? 0 : 1))
 
   // A pin on a purely digital wire just sends a level. A pin that shares a wire with real current

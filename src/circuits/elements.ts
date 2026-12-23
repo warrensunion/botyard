@@ -159,7 +159,7 @@ export class Winding implements Element {
 
 /**
  * Linear regulator. Holds its output at `volts` while the input is high enough, then follows the
- * input down, less the dropout. What flows out also flows in, plus a small standing current.
+ * input down, less the dropout. What flows out also flows in, plus a small standing current that never stops.
  */
 export class Regulator implements Element {
   readonly nodes: readonly number[]
@@ -180,8 +180,10 @@ export class Regulator implements Element {
   stamp(m: Matrix): void {
     const [input, output, ground] = this.nodes as [number, number, number]
     m.conductance(input, output, OFF)
-    if (this.mode === 'off') return
+    // Drawn even when nothing flows to the output. If it came and went with the output current,
+    // turning on would pull the input down and turn it off again, with no answer in between.
     m.conductance(input, ground, this.standing / this.volts)
+    if (this.mode === 'off') return
     if (this.mode === 'regulating') {
       // Current from input to output = (target − (output − ground)) / outputOhms
       m.controlled(input, output, ground, output, 1 / this.outputOhms)
@@ -200,7 +202,7 @@ export class Regulator implements Element {
     const limited = (vin - vout - this.dropout) / this.dropoutOhms
     const before = this.mode
     if (before === 'off') {
-      if (regulated > EPS && limited > EPS) this.mode = 'regulating'
+      if (regulated > EPS && limited > EPS) this.mode = regulated < limited ? 'regulating' : 'dropout'
     } else {
       const amps = before === 'regulating' ? regulated : limited
       const other = before === 'regulating' ? limited : regulated

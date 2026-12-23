@@ -67,12 +67,12 @@ export class GoalTracker {
     switch (goal.type) {
       case 'gap': {
         const gap = this.physics.gap(goal.object, FAR)
-        return { goal, met: gap >= goal.min && gap <= goal.max, detail: `${cm(gap)} from the ${goal.object} (wants ${cm(goal.min)} to ${cm(goal.max)})` }
+        return { goal, met: gap >= goal.min && gap <= goal.max, detail: `${cm(gap)} from the ${goal.object}, needs ${+(goal.min * 100).toFixed(1)} to ${+(goal.max * 100).toFixed(1)}` }
       }
       case 'stopped':
-        return { goal, met: this.stillFor >= goal.for - 1e-9, detail: `still for ${this.stillFor.toFixed(1)} s (wants ${goal.for} s)` }
+        return { goal, met: this.stillFor >= goal.for - 1e-9, detail: `still for ${this.stillFor.toFixed(1)} s, needs ${goal.for}` }
       case 'moved':
-        return { goal, met: this.travelled >= goal.atLeast, detail: `moved ${cm(this.travelled)} (wants ${cm(goal.atLeast)})` }
+        return { goal, met: this.travelled >= goal.atLeast, detail: `moved ${cm(this.travelled)}, needs ${+(goal.atLeast * 100).toFixed(1)}` }
       case 'no-touch': {
         const hit = this.touched.has(goal.object)
         return { goal, met: !hit, detail: hit ? `hit the ${goal.object}` : `has not touched the ${goal.object}` }

@@ -1,0 +1,43 @@
+// Messages between the page and the worker that runs the simulation.
+import type { RobotFile, TaskFile } from '../core/format.ts'
+import type { GoalReport } from './goals.ts'
+import type { SimEvent } from './simulation.ts'
+
+export interface ProbeInfo {
+  id: string
+  label: string
+  unit: string
+  range: [number, number]
+  mark?: { value: number; label: string }
+}
+
+/** Seconds of simulated time covered by one graph sample. Each keeps the lowest and highest value seen. */
+export const SAMPLE_SECONDS = 0.004
+
+export type ToWorker =
+  | { type: 'load'; run: number; robot: RobotFile; task: TaskFile; programs: Record<string, Uint8Array>; seed: number; play: boolean }
+  | { type: 'play' }
+  | { type: 'pause' }
+  /** 1 is real time. The simulation never goes faster than asked, and slows down rather than skip. */
+  | { type: 'rate'; rate: number }
+  | { type: 'serial'; text: string }
+
+/** `run` counts loads, so messages from a run that was replaced can be ignored. */
+export type FromWorker =
+  | { type: 'ready'; run: number; bodies: string[]; probes: ProbeInfo[]; task: TaskFile; poses: Float32Array }
+  | {
+      type: 'frame'
+      run: number
+      time: number
+      playing: boolean
+      /** Simulated seconds per real second over the last second. Null until there is enough to say. */
+      speed: number | null
+      /** [x, y, z, qw, qx, qy, qz] per body, in the order given by `ready`. */
+      poses: Float32Array
+      /** Rows of [low, high] per probe, one row per SAMPLE_SECONDS. */
+      samples: Float32Array
+      serial: string
+      events: SimEvent[]
+      goal: GoalReport
+    }
+  | { type: 'failed'; run: number; message: string }
