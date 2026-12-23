@@ -1,0 +1,201 @@
+{
+  "format": "botyard.part/1",
+  "id": "battery-4xaa",
+  "name": "4 x AA battery pack",
+  "category": "power",
+  "summary": "Four new alkaline cells in series: 6.4 V new. Their internal resistance makes the voltage sag under load.",
+  "sources": {
+    "e91": {
+      "title": "Energizer E91 (alkaline AA) datasheet",
+      "url": "https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf",
+      "accessed": "2026-12-22"
+    },
+    "handbook": {
+      "title": "Energizer alkaline handbook",
+      "url": "https://data.energizer.com/pdfs/alkaline_appman.pdf",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "pack",
+      "mass": {
+        "value": 0.105,
+        "source": "derived",
+        "as": "23 g per cell",
+        "note": "Four 23 g cells plus about 13 g of plastic holder"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.062,
+            0.063,
+            0.009
+          ],
+          "pos": [
+            0,
+            0,
+            0.0045
+          ],
+          "color": "#1f2226",
+          "finish": "plastic"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0069,
+          "length": 0.0485,
+          "pos": [
+            0.0,
+            -0.0225,
+            0.0085
+          ],
+          "color": "#b9793b",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0069,
+          "length": 0.0485,
+          "pos": [
+            0.0,
+            -0.0075,
+            0.0085
+          ],
+          "color": "#b9793b",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0069,
+          "length": 0.0485,
+          "pos": [
+            0.0,
+            0.0075,
+            0.0085
+          ],
+          "color": "#b9793b",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0069,
+          "length": 0.0485,
+          "pos": [
+            0.0,
+            0.0225,
+            0.0085
+          ],
+          "color": "#b9793b",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "base",
+      "body": "pack",
+      "kind": "flat",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "+",
+      "kind": "power",
+      "pos": [
+        -0.031,
+        0.008,
+        0.006
+      ]
+    },
+    {
+      "id": "-",
+      "kind": "power",
+      "pos": [
+        -0.031,
+        -0.008,
+        0.006
+      ]
+    }
+  ],
+  "model": {
+    "type": "alkaline-battery",
+    "params": {
+      "cells": {
+        "value": 4,
+        "source": "e91",
+        "as": "1.5 V cells, four in series"
+      },
+      "fullVolts": {
+        "value": 1.6,
+        "source": "estimate",
+        "note": "Open-circuit voltage of a new cell; the sheet gives only the 1.5 V nominal figure"
+      },
+      "flatVolts": {
+        "value": 0.9,
+        "source": "estimate",
+        "note": "Open-circuit voltage of a flat cell. The curve between is drawn straight because the sheet's curves are images"
+      },
+      "capacity": {
+        "value": 7200,
+        "source": "estimate",
+        "note": "2000 mAh; real capacity falls as the current rises, which this model leaves out"
+      },
+      "cellOhms": {
+        "value": 0.214,
+        "source": "handbook",
+        "as": "214 mΩ worked example; the E91 sheet says 150-300 mΩ"
+      },
+      "contactOhms": {
+        "value": 0.05,
+        "source": "estimate",
+        "note": "Spring contacts and leads of a cheap holder"
+      },
+      "charge": {
+        "value": 1,
+        "source": "estimate",
+        "note": "New cells"
+      }
+    }
+  }
+}

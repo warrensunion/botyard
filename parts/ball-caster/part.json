@@ -1,0 +1,111 @@
+{
+  "format": "botyard.part/1",
+  "id": "ball-caster",
+  "name": "Ball caster",
+  "category": "wheel",
+  "summary": "A steel ball in a cup, on standoffs. Slides and rolls freely in any direction.",
+  "sources": {},
+  "bodies": [
+    {
+      "id": "cup",
+      "mass": {
+        "value": 0.018,
+        "source": "estimate",
+        "note": "3/4 inch ball caster with two standoffs"
+      },
+      "contact": {
+        "sliding": {
+          "value": 0.05,
+          "source": "estimate",
+          "note": "The ball rolls in its cup. This model slides a fixed ball with very low friction instead"
+        }
+      },
+      "shapes": [
+        {
+          "type": "sphere",
+          "radius": 0.0095,
+          "pos": [
+            0.0,
+            0.0,
+            -0.033
+          ],
+          "color": "#d5d8dc",
+          "finish": "metal"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.012,
+          "length": 0.01,
+          "pos": [
+            0.0,
+            0.0,
+            -0.028
+          ],
+          "color": "#1b1d20",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.003,
+          "length": 0.023,
+          "pos": [
+            0.009,
+            0.0,
+            -0.0115
+          ],
+          "color": "#c9a24a",
+          "finish": "metal",
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.003,
+          "length": 0.023,
+          "pos": [
+            -0.009,
+            0.0,
+            -0.0115
+          ],
+          "color": "#c9a24a",
+          "finish": "metal",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.026,
+            0.012,
+            0.002
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            -0.024
+          ],
+          "color": "#1b1d20",
+          "finish": "plastic",
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "top",
+      "body": "cup",
+      "kind": "flat",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

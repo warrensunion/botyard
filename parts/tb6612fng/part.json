@@ -1,0 +1,280 @@
+{
+  "format": "botyard.part/1",
+  "id": "tb6612fng",
+  "name": "TB6612FNG motor driver",
+  "category": "driver",
+  "summary": "Two MOSFET H-bridges for small motors. Loses about 0.5 V at 1 A, where an older L298N loses 2 V or more.",
+  "sources": {
+    "toshiba": {
+      "title": "Toshiba TB6612FNG datasheet",
+      "url": "https://www.pololu.com/file/0J86/TB6612FNG.pdf",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "board",
+      "mass": {
+        "value": 0.004,
+        "source": "estimate",
+        "note": "Small breakout board with headers; not weighed"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.0203,
+            0.0203,
+            0.0016
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0008
+          ],
+          "color": "#a8322d",
+          "finish": "pcb"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.008,
+            0.006,
+            0.0014
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0023
+          ],
+          "color": "#17181a",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.018,
+            0.0024,
+            0.005
+          ],
+          "pos": [
+            0.0,
+            0.0089,
+            0.0041
+          ],
+          "color": "#101113",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.018,
+            0.0024,
+            0.005
+          ],
+          "pos": [
+            0.0,
+            -0.0089,
+            0.0041
+          ],
+          "color": "#101113",
+          "finish": "plastic",
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "base",
+      "body": "board",
+      "kind": "flat",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "PWMA",
+      "kind": "logic",
+      "pos": [
+        0.00762,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "AIN2",
+      "kind": "logic",
+      "pos": [
+        0.00508,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "AIN1",
+      "kind": "logic",
+      "pos": [
+        0.00254,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "STBY",
+      "kind": "logic",
+      "pos": [
+        0.0,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "BIN1",
+      "kind": "logic",
+      "pos": [
+        -0.00254,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "BIN2",
+      "kind": "logic",
+      "pos": [
+        -0.00508,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "PWMB",
+      "kind": "logic",
+      "pos": [
+        -0.00762,
+        0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "VM",
+      "kind": "power",
+      "pos": [
+        0.00762,
+        -0.0089,
+        0.006
+      ],
+      "maxVolts": {
+        "value": 13.5,
+        "source": "toshiba",
+        "as": "VM 2.5-13.5 V"
+      }
+    },
+    {
+      "id": "VCC",
+      "kind": "power",
+      "pos": [
+        0.00508,
+        -0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "GND",
+      "kind": "power",
+      "pos": [
+        0.00254,
+        -0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "AO1",
+      "kind": "power",
+      "pos": [
+        0.0,
+        -0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "AO2",
+      "kind": "power",
+      "pos": [
+        -0.00254,
+        -0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "BO2",
+      "kind": "power",
+      "pos": [
+        -0.00508,
+        -0.0089,
+        0.006
+      ]
+    },
+    {
+      "id": "BO1",
+      "kind": "power",
+      "pos": [
+        -0.00762,
+        -0.0089,
+        0.006
+      ]
+    }
+  ],
+  "model": {
+    "type": "mosfet-dual-bridge",
+    "params": {
+      "onOhms": {
+        "value": 0.5,
+        "source": "toshiba",
+        "as": "0.5 V typical at 1 A, upper and lower together"
+      },
+      "diodeVolts": {
+        "value": 1.0,
+        "source": "toshiba",
+        "as": "VFU 1.0 V, VFL 1.0 V typical"
+      },
+      "minLogicVolts": {
+        "value": 2.7,
+        "source": "toshiba",
+        "as": "VCC 2.7-5.5 V"
+      },
+      "highFraction": {
+        "value": 0.7,
+        "source": "toshiba",
+        "as": "VIH = VCC x 0.7"
+      },
+      "logicAmps": {
+        "value": 0.0011,
+        "source": "toshiba",
+        "as": "ICC 1.1 mA typical"
+      },
+      "peakAmps": {
+        "value": 3.2,
+        "source": "toshiba",
+        "as": "3.2 A peak"
+      },
+      "averageAmps": {
+        "value": 1.2,
+        "source": "toshiba",
+        "as": "1.2 A average"
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "format": "botyard.part/1",
+  "id": "tt-motor",
+  "name": "TT gear motor, 1:48",
+  "category": "motor",
+  "summary": "The yellow gear motor in most beginner robot kits. The shaft sticks out of both sides.",
+  "sources": {
+    "adafruit": {
+      "title": "Adafruit 3777, DC gearbox motor (TT motor), with bench measurements",
+      "url": "https://www.adafruit.com/product/3777",
+      "accessed": "2026-12-22"
+    },
+    "pololu-l": {
+      "title": "Pololu forum: inductance and inertia of a micro metal gearmotor",
+      "url": "https://forum.pololu.com/t/moment-of-inertia-of-a-micro-metal-gearmotor/22344",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "case",
+      "mass": {
+        "value": 0.0296,
+        "source": "adafruit",
+        "as": "30.6 g",
+        "note": "Whole motor less 1 g for the shaft"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.037,
+            0.018,
+            0.022
+          ],
+          "pos": [
+            -0.0075,
+            0.0,
+            0.0
+          ],
+          "color": "#f2b631",
+          "finish": "plastic"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.01,
+          "length": 0.033,
+          "pos": [
+            -0.0425,
+            0.0,
+            0.0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shaft",
+      "mass": {
+        "value": 0.001,
+        "source": "estimate",
+        "note": "Plastic output shaft"
+      },
+      "shapes": [
+        {
+          "type": "cylinder",
+          "radius": 0.0027,
+          "length": 0.036,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#f7f4ea",
+          "finish": "plastic",
+          "quat": [
+            0.7071067811865476,
+            -0.7071067811865476,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": "shaft",
+      "type": "hinge",
+      "parent": "case",
+      "child": "shaft",
+      "axis": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "top",
+      "body": "case",
+      "kind": "tt-mount",
+      "pos": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "shaftLeft",
+      "body": "shaft",
+      "kind": "tt-shaft",
+      "pos": [
+        0.0,
+        0.012,
+        0.0
+      ],
+      "quat": [
+        0.7071067811865476,
+        -0.7071067811865476,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "shaftRight",
+      "body": "shaft",
+      "kind": "tt-shaft",
+      "pos": [
+        0.0,
+        -0.012,
+        0.0
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "M+",
+      "kind": "power",
+      "pos": [
+        -0.059,
+        0.0,
+        0.006
+      ]
+    },
+    {
+      "id": "M-",
+      "kind": "power",
+      "pos": [
+        -0.059,
+        0.0,
+        -0.006
+      ]
+    }
+  ],
+  "model": {
+    "type": "dc-gearmotor",
+    "params": {
+      "ratedVolts": {
+        "value": 6,
+        "source": "adafruit",
+        "as": "6 V"
+      },
+      "noLoadSpeed": {
+        "value": 26.18,
+        "source": "adafruit",
+        "as": "250 rpm at 6 V, measured"
+      },
+      "noLoadAmps": {
+        "value": 0.16,
+        "source": "adafruit",
+        "as": "160 mA at 6 V, measured"
+      },
+      "stallAmps": {
+        "value": 1.5,
+        "source": "adafruit",
+        "as": "1.5 A at 6 V, measured"
+      },
+      "stallTorque": {
+        "value": 0.0785,
+        "source": "adafruit",
+        "as": "0.8 kg·cm at 6 V",
+        "note": "Implies only 29% gearbox efficiency; a real one may be stronger. See docs/RESEARCH.md"
+      },
+      "gearRatio": {
+        "value": 48,
+        "source": "adafruit",
+        "as": "1:48"
+      },
+      "inductance": {
+        "value": 0.0006,
+        "source": "estimate",
+        "note": "Scaled from the L/R of similar small motors (0.14-0.19 ms); no TT measurement found"
+      },
+      "rotorInertia": {
+        "value": 1.7e-07,
+        "source": "estimate",
+        "note": "From an assumed rotor size; no TT measurement found"
+      }
+    }
+  }
+}

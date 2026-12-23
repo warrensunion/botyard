@@ -1,0 +1,121 @@
+{
+  "format": "botyard.part/1",
+  "id": "wheel-tt",
+  "name": "63 mm wheel for TT motors",
+  "category": "wheel",
+  "summary": "Plastic hub with a rubber tyre. Presses straight onto a TT motor shaft.",
+  "sources": {
+    "adafruit": {
+      "title": "Adafruit 3766, wheel for TT motor",
+      "url": "https://www.adafruit.com/product/3766",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "wheel",
+      "mass": {
+        "value": 0.038,
+        "source": "adafruit",
+        "as": "38 g"
+      },
+      "contact": {
+        "sliding": {
+          "value": 0.9,
+          "source": "estimate",
+          "note": "Rubber on a dry hard floor is usually quoted between 0.6 and 1.0"
+        }
+      },
+      "shapes": [
+        {
+          "type": "cylinder",
+          "radius": 0.0315,
+          "length": 0.029,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#26282c",
+          "finish": "rubber"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0225,
+          "length": 0.0296,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#f2b631",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.006,
+          "length": 0.0302,
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#f7f4ea",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.04,
+            0.004,
+            0.03
+          ],
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#c98f15",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.004,
+            0.04,
+            0.03
+          ],
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#c98f15",
+          "finish": "plastic",
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "hub",
+      "body": "wheel",
+      "kind": "tt-shaft",
+      "pos": [
+        0.0,
+        0.0,
+        0.0145
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

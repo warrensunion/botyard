@@ -1,0 +1,471 @@
+{
+  "format": "botyard.part/1",
+  "id": "uno-r3",
+  "name": "Arduino Uno R3",
+  "category": "board",
+  "summary": "ATmega328P at 16 MHz with 32 KB of flash and 2 KB of RAM. Resets itself if its supply falls to about 2.7 V.",
+  "sources": {
+    "uno": {
+      "title": "Arduino Uno R3 technical specifications",
+      "url": "https://github.com/arduino/docs-content/blob/main/content/hardware/uno/boards/uno-rev3/tech-specs.yml",
+      "accessed": "2026-12-22"
+    },
+    "atmega": {
+      "title": "ATmega328P datasheet (automotive, 7810D)",
+      "url": "https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-7810-Automotive-Microcontrollers-ATmega328P_Datasheet.pdf",
+      "accessed": "2026-12-22"
+    },
+    "fuses": {
+      "title": "Arduino AVR core, boards.txt (extended fuse 0xFD)",
+      "url": "https://raw.githubusercontent.com/arduino/ArduinoCore-avr/master/boards.txt",
+      "accessed": "2026-12-22"
+    },
+    "ncp1117": {
+      "title": "NCP1117 regulator datasheet",
+      "url": "https://www.onsemi.com/download/data-sheet/pdf/ncp1117-d.pdf",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "board",
+      "mass": {
+        "value": 0.025,
+        "source": "uno",
+        "as": "25 g"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.0686,
+            0.0534,
+            0.0016
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.0008
+          ],
+          "color": "#1c6e8c",
+          "finish": "pcb"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.016,
+            0.012,
+            0.0109
+          ],
+          "pos": [
+            -0.0323,
+            0.0105,
+            0.00705
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.014,
+            0.009,
+            0.0109
+          ],
+          "pos": [
+            -0.029,
+            -0.019,
+            0.00705
+          ],
+          "color": "#1b1d20",
+          "finish": "plastic"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0355,
+            0.0076,
+            0.0028
+          ],
+          "pos": [
+            0.012,
+            -0.0085,
+            0.003
+          ],
+          "color": "#17181a",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.038,
+            0.0025,
+            0.0085
+          ],
+          "pos": [
+            0.0107,
+            0.02413,
+            0.00585
+          ],
+          "color": "#101113",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.036,
+            0.0025,
+            0.0085
+          ],
+          "pos": [
+            0.013,
+            -0.02413,
+            0.00585
+          ],
+          "color": "#101113",
+          "finish": "plastic",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.005,
+            0.005,
+            0.0016
+          ],
+          "pos": [
+            -0.014,
+            0.008,
+            0.0024
+          ],
+          "color": "#17181a",
+          "finish": "plastic",
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "base",
+      "body": "board",
+      "kind": "flat",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "D0",
+      "kind": "logic",
+      "pos": [
+        0.0292,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D1",
+      "kind": "logic",
+      "pos": [
+        0.02666,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D2",
+      "kind": "logic",
+      "pos": [
+        0.02412,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D3",
+      "kind": "logic",
+      "pos": [
+        0.02158,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D4",
+      "kind": "logic",
+      "pos": [
+        0.01904,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D5",
+      "kind": "logic",
+      "pos": [
+        0.0165,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D6",
+      "kind": "logic",
+      "pos": [
+        0.01396,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D7",
+      "kind": "logic",
+      "pos": [
+        0.01142,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D8",
+      "kind": "logic",
+      "pos": [
+        0.007356,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D9",
+      "kind": "logic",
+      "pos": [
+        0.004816,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D10",
+      "kind": "logic",
+      "pos": [
+        0.002276,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D11",
+      "kind": "logic",
+      "pos": [
+        -0.000264,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D12",
+      "kind": "logic",
+      "pos": [
+        -0.002804,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "D13",
+      "kind": "logic",
+      "pos": [
+        -0.005344,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "GND",
+      "kind": "power",
+      "pos": [
+        0.00634,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "GND2",
+      "kind": "power",
+      "pos": [
+        0.00888,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "GND3",
+      "kind": "power",
+      "pos": [
+        -0.007884,
+        0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "5V",
+      "kind": "power",
+      "pos": [
+        0.0038,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "VIN",
+      "kind": "power",
+      "pos": [
+        0.01142,
+        -0.02413,
+        0.0094
+      ],
+      "label": "VIN (7-12 V)",
+      "maxVolts": {
+        "value": 20,
+        "source": "uno",
+        "as": "6-20 V limits"
+      }
+    },
+    {
+      "id": "A0",
+      "kind": "analog",
+      "pos": [
+        0.0165,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "A1",
+      "kind": "analog",
+      "pos": [
+        0.01904,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "A2",
+      "kind": "analog",
+      "pos": [
+        0.02158,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "A3",
+      "kind": "analog",
+      "pos": [
+        0.02412,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "A4",
+      "kind": "analog",
+      "pos": [
+        0.02666,
+        -0.02413,
+        0.0094
+      ]
+    },
+    {
+      "id": "A5",
+      "kind": "analog",
+      "pos": [
+        0.0292,
+        -0.02413,
+        0.0094
+      ]
+    }
+  ],
+  "ties": [
+    [
+      "GND",
+      "GND2",
+      "GND3"
+    ]
+  ],
+  "model": {
+    "type": "uno-board",
+    "params": {
+      "brownOutVolts": {
+        "value": 2.7,
+        "source": "atmega",
+        "as": "BODLEVEL 101: 2.5 / 2.7 / 2.9 V"
+      },
+      "brownOutHysteresis": {
+        "value": 0.05,
+        "source": "atmega",
+        "as": "50 mV"
+      },
+      "startupSeconds": {
+        "value": 0.066,
+        "source": "atmega",
+        "as": "16K CK + 65 ms"
+      },
+      "pinOhms": {
+        "value": 25,
+        "source": "atmega",
+        "as": "20 mA per pin; about 0.5 V drop"
+      },
+      "pullupOhms": {
+        "value": 35000,
+        "source": "atmega",
+        "as": "20-50 kΩ",
+        "note": "Middle of the range"
+      },
+      "regulatorVolts": {
+        "value": 5,
+        "source": "ncp1117",
+        "as": "5.0 V"
+      },
+      "regulatorDropout": {
+        "value": 0.93,
+        "source": "ncp1117",
+        "as": "0.95 V at 100 mA, 1.07 V at 800 mA",
+        "note": "Straight line through the two figures"
+      },
+      "regulatorDropoutOhms": {
+        "value": 0.17,
+        "source": "ncp1117",
+        "as": "0.95 V at 100 mA, 1.07 V at 800 mA",
+        "note": "Slope of the same line"
+      },
+      "regulatorStandingAmps": {
+        "value": 0.006,
+        "source": "ncp1117",
+        "as": "6 mA typical"
+      },
+      "idleAmps": {
+        "value": 0.045,
+        "source": "estimate",
+        "note": "No official figure. Bench reports range from 23 to 55 mA"
+      },
+      "bulkFarads": {
+        "value": 4.7e-05,
+        "source": "estimate",
+        "note": "The Uno schematic shows 47 µF on both the input and the 5 V rail; not re-read for this file"
+      }
+    }
+  }
+}

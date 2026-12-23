@@ -1,0 +1,243 @@
+{
+  "format": "botyard.part/1",
+  "id": "hc-sr04",
+  "name": "HC-SR04 distance sensor",
+  "category": "sensor",
+  "summary": "Ultrasonic rangefinder, 2 cm to 4 m. Pulse TRIG, then time how long ECHO stays high.",
+  "sources": {
+    "elecfreaks": {
+      "title": "HC-SR04 datasheet (Elecfreaks)",
+      "url": "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf",
+      "accessed": "2026-12-22"
+    },
+    "makerfabs": {
+      "title": "HC-SR04 datasheet (Makerfabs copy)",
+      "url": "https://www.makerfabs.com/desfile/files/HC_SR04%20Datasheet.pdf",
+      "accessed": "2026-12-22"
+    },
+    "noise": {
+      "title": "Arduino forum: measured HC-SR04 repeatability",
+      "url": "https://forum.arduino.cc/index.php?topic=243076.0",
+      "accessed": "2026-12-22"
+    },
+    "beam": {
+      "title": "HC-SR04 beam tests",
+      "url": "https://github.com/GaryDyr/HC-SR04-beam-tests",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "board",
+      "mass": {
+        "value": 0.0085,
+        "source": "estimate",
+        "note": "Commonly quoted module weight; not weighed"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.0016,
+            0.045,
+            0.02
+          ],
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#2b6cb0",
+          "finish": "pcb"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.008,
+          "length": 0.012,
+          "pos": [
+            0.0068,
+            0.013,
+            0.0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ]
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.008,
+          "length": 0.012,
+          "pos": [
+            0.0068,
+            -0.013,
+            0.0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ]
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0062,
+          "length": 0.0124,
+          "pos": [
+            0.0069,
+            0.013,
+            0.0
+          ],
+          "color": "#2a2c30",
+          "finish": "plastic",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0062,
+          "length": 0.0124,
+          "pos": [
+            0.0069,
+            -0.013,
+            0.0
+          ],
+          "color": "#2a2c30",
+          "finish": "plastic",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "back",
+      "body": "board",
+      "kind": "flat-edge",
+      "pos": [
+        -0.0008,
+        0.0,
+        0.0
+      ],
+      "quat": [
+        0,
+        0.7071067811865476,
+        0,
+        -0.7071067811865476
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "kind": "power",
+      "pos": [
+        -0.003,
+        0.00381,
+        -0.009
+      ]
+    },
+    {
+      "id": "TRIG",
+      "kind": "logic",
+      "pos": [
+        -0.003,
+        0.00127,
+        -0.009
+      ]
+    },
+    {
+      "id": "ECHO",
+      "kind": "logic",
+      "pos": [
+        -0.003,
+        -0.00127,
+        -0.009
+      ]
+    },
+    {
+      "id": "GND",
+      "kind": "power",
+      "pos": [
+        -0.003,
+        -0.00381,
+        -0.009
+      ]
+    }
+  ],
+  "model": {
+    "type": "ultrasonic-ranger",
+    "params": {
+      "minRange": {
+        "value": 0.02,
+        "source": "elecfreaks",
+        "as": "2 cm"
+      },
+      "maxRange": {
+        "value": 4,
+        "source": "elecfreaks",
+        "as": "4 m"
+      },
+      "soundSpeed": {
+        "value": 340,
+        "source": "elecfreaks",
+        "as": "340 m/s"
+      },
+      "triggerSeconds": {
+        "value": 1e-05,
+        "source": "elecfreaks",
+        "as": "10 µs"
+      },
+      "burstSeconds": {
+        "value": 0.0002,
+        "source": "elecfreaks",
+        "as": "8 cycles at 40 kHz"
+      },
+      "noEchoSeconds": {
+        "value": 0.038,
+        "source": "makerfabs",
+        "as": "38 ms",
+        "note": "Some modules leave ECHO high for longer"
+      },
+      "halfAngle": {
+        "value": 0.262,
+        "source": "elecfreaks",
+        "as": "15 degree effective angle",
+        "note": "Bench tests found 20 degrees up close, narrowing to 10"
+      },
+      "noiseMetres": {
+        "value": 0.002,
+        "source": "noise",
+        "as": "standard deviation 1-5 mm"
+      },
+      "minVolts": {
+        "value": 4.5,
+        "source": "estimate",
+        "note": "5 V part; the datasheet gives no lower limit"
+      },
+      "amps": {
+        "value": 0.015,
+        "source": "elecfreaks",
+        "as": "15 mA"
+      }
+    }
+  }
+}

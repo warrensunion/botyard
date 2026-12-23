@@ -17,3 +17,6 @@ target/
 # claude code
 .claude/worktrees/
 .claude/settings.local.json
+
+# arduino-cli and the AVR toolchain (npm run setup:arduino)
+.tools/

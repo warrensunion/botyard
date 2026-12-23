@@ -1,0 +1,23 @@
+{
+  "format": "botyard.task/1",
+  "id": "stop-before-wall",
+  "title": "Stop before the wall",
+  "ask": "Drive forward and stop before you hit the wall.",
+  "objects": [
+    {
+      "id": "wall",
+      "shape": { "type": "box", "size": [0.04, 0.9, 0.24], "color": "#b98a5a" },
+      "pos": [1.5, 0, 0.12],
+      "friction": 0.5
+    }
+  ],
+  "start": { "pos": [0, 0, 0], "yaw": 0 },
+  "vary": { "startPos": [0.15, 0.1, 0], "startYaw": 0.08, "objects": { "wall": [0.25, 0, 0] } },
+  "timeLimit": 15,
+  "goals": [
+    { "type": "moved", "atLeast": 0.6 },
+    { "type": "gap", "object": "wall", "min": 0.05, "max": 0.3 },
+    { "type": "stopped", "below": 0.01, "for": 1 },
+    { "type": "no-touch", "object": "wall" }
+  ]
+}

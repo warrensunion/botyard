@@ -1,0 +1,52 @@
+{
+  "format": "botyard.robot/1",
+  "name": "Wall stopper",
+  "notes": "Two driven wheels at the front, a ball caster at the back, and a distance sensor looking ahead.",
+  "root": "chassis",
+  "parts": {
+    "chassis": { "part": "chassis-2wd" },
+    "leftMotor": { "part": "tt-motor", "label": "Left motor" },
+    "rightMotor": { "part": "tt-motor", "label": "Right motor" },
+    "leftWheel": { "part": "wheel-tt" },
+    "rightWheel": { "part": "wheel-tt" },
+    "caster": { "part": "ball-caster" },
+    "battery": { "part": "battery-2s-18650" },
+    "uno": { "part": "uno-r3" },
+    "driver": { "part": "tb6612fng" },
+    "sensor": { "part": "hc-sr04" }
+  },
+  "mounts": [
+    { "port": "leftMotor.top", "to": "chassis.motorLeft" },
+    { "port": "rightMotor.top", "to": "chassis.motorRight" },
+    { "port": "leftWheel.hub", "to": "leftMotor.shaftLeft" },
+    { "port": "rightWheel.hub", "to": "rightMotor.shaftRight" },
+    { "port": "caster.top", "to": "chassis.underside", "offset": [-0.07, 0] },
+    { "port": "battery.base", "to": "chassis.underside", "offset": [-0.005, 0] },
+    { "port": "uno.base", "to": "chassis.deck", "offset": [-0.035, 0] },
+    { "port": "driver.base", "to": "chassis.deck", "offset": [0.035, 0], "turn": 180 },
+    { "port": "sensor.back", "to": "chassis.front" }
+  ],
+  "wires": [
+    { "from": "battery.+", "to": "uno.VIN", "color": "#d64545" },
+    { "from": "battery.-", "to": "uno.GND", "color": "#2b2d31" },
+    { "from": "battery.+", "to": "driver.VM", "color": "#d64545" },
+    { "from": "battery.-", "to": "driver.GND", "color": "#2b2d31" },
+    { "from": "uno.5V", "to": "driver.VCC", "color": "#e08a3c" },
+    { "from": "uno.D5", "to": "driver.PWMA", "color": "#e3c23f" },
+    { "from": "uno.D4", "to": "driver.AIN1", "color": "#4f9d69" },
+    { "from": "uno.D2", "to": "driver.AIN2", "color": "#3f7fc4" },
+    { "from": "uno.D6", "to": "driver.PWMB", "color": "#e3c23f" },
+    { "from": "uno.D7", "to": "driver.BIN1", "color": "#4f9d69" },
+    { "from": "uno.D8", "to": "driver.BIN2", "color": "#3f7fc4" },
+    { "from": "uno.D9", "to": "driver.STBY", "color": "#8e6bbf" },
+    { "from": "driver.AO1", "to": "leftMotor.M+", "color": "#d64545" },
+    { "from": "driver.AO2", "to": "leftMotor.M-", "color": "#2b2d31" },
+    { "from": "driver.BO1", "to": "rightMotor.M+", "color": "#d64545" },
+    { "from": "driver.BO2", "to": "rightMotor.M-", "color": "#2b2d31" },
+    { "from": "uno.5V", "to": "sensor.VCC", "color": "#e08a3c" },
+    { "from": "uno.GND2", "to": "sensor.GND", "color": "#2b2d31" },
+    { "from": "uno.D12", "to": "sensor.TRIG", "color": "#c9ccd1" },
+    { "from": "uno.D11", "to": "sensor.ECHO", "color": "#c97bb0" }
+  ],
+  "firmware": { "uno": "wall-stopper.ino" }
+}

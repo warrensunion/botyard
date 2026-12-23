@@ -1,0 +1,152 @@
+{
+  "format": "botyard.part/1",
+  "id": "battery-2s-18650",
+  "name": "2 x 18650 battery pack",
+  "category": "power",
+  "summary": "Two lithium-ion cells in series: 8.2 V full, about 7.2 V in the middle, 2.5 Ah.",
+  "sources": {
+    "samsung": {
+      "title": "Samsung INR18650-25R datasheet",
+      "url": "https://www.powerstream.com/p/INR18650-25R-datasheet.pdf",
+      "accessed": "2026-12-22"
+    },
+    "chen": {
+      "title": "Chen and Rincon-Mora 2006, battery electrical model",
+      "url": "https://rincon-mora.gatech.edu/publicat/jrnls/tec05_batt_mdl.pdf",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "pack",
+      "mass": {
+        "value": 0.11,
+        "source": "estimate",
+        "note": "Two 45 g cells and a plastic holder"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.077,
+            0.041,
+            0.02
+          ],
+          "pos": [
+            0.0,
+            0.0,
+            0.01
+          ],
+          "color": "#1f2226",
+          "finish": "plastic"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0092,
+          "length": 0.065,
+          "pos": [
+            0.0,
+            0.01,
+            0.0125
+          ],
+          "color": "#3d8a5f",
+          "finish": "plastic",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0092,
+          "length": 0.065,
+          "pos": [
+            0.0,
+            -0.01,
+            0.0125
+          ],
+          "color": "#3d8a5f",
+          "finish": "plastic",
+          "quat": [
+            0.7071067811865476,
+            0,
+            0.7071067811865476,
+            0
+          ],
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "base",
+      "body": "pack",
+      "kind": "flat",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "+",
+      "kind": "power",
+      "pos": [
+        -0.0385,
+        0.008,
+        0.006
+      ]
+    },
+    {
+      "id": "-",
+      "kind": "power",
+      "pos": [
+        -0.0385,
+        -0.008,
+        0.006
+      ]
+    }
+  ],
+  "model": {
+    "type": "battery",
+    "params": {
+      "cells": {
+        "value": 2,
+        "source": "samsung",
+        "as": "two in series"
+      },
+      "capacity": {
+        "value": 9000,
+        "source": "samsung",
+        "as": "2500 mAh"
+      },
+      "cellOhms": {
+        "value": 0.022,
+        "source": "samsung",
+        "as": "22 mΩ DC typical, 30 max"
+      },
+      "contactOhms": {
+        "value": 0.05,
+        "source": "estimate",
+        "note": "Spring contacts and leads of a cheap holder"
+      },
+      "charge": {
+        "value": 0.9,
+        "source": "estimate",
+        "note": "Fraction of full charge at the start of a run"
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+// What the rest of the simulator needs from a physics engine. MuJoCo sits behind this.
+import type { Vec3 } from './format.ts'
+
+export interface RayHit {
+  distance: number
+  /** 1 if the ray met the surface head-on, 0 if it only grazed it. */
+  facing: number
+  /** "instance.body" for robot parts, or the task object's id, or "floor". */
+  body: string
+}
+
+export interface PhysicsEngine {
+  readonly timestep: number
+  /** Seconds since the start. */
+  readonly time: number
+  /** Names in the order `readPoses` writes them. */
+  readonly bodies: readonly string[]
+
+  step(): void
+  /** Radians per second for hinges, metres per second for slides. */
+  jointSpeed(joint: string): number
+  jointPosition(joint: string): number
+  /** Torque or force on a joint for the next step only. Its reaction goes to the parent body. */
+  push(joint: string, amount: number): void
+
+  /** Writes [x, y, z, qw, qx, qy, qz] per body. */
+  readPoses(out: Float32Array | Float64Array): void
+  /** Casts a ray from a point fixed to a body, ignoring that body. Null if nothing is in range. */
+  ray(fromBody: string, origin: Vec3, direction: Vec3, maxDistance: number): RayHit | null
+  /** Names of bodies in contact with `body` right now. */
+  touching(body: string): string[]
+  /** Smallest gap between any part of the robot and an object, or `cap` if further. */
+  gap(object: string, cap: number): number
+  /** Speed of the robot's root body, metres per second. */
+  rootSpeed(): number
+  warnings(): string[]
+  dispose(): void
+}

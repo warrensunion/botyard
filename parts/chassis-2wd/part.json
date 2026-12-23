@@ -1,0 +1,132 @@
+{
+  "format": "botyard.part/1",
+  "id": "chassis-2wd",
+  "name": "Two-wheel chassis plate",
+  "category": "structure",
+  "summary": "A 180 x 110 mm clear acrylic plate, 3 mm thick. Motors and battery hang underneath, boards sit on top.",
+  "sources": {
+    "pmma": {
+      "title": "Acrylic (PMMA) density, 1.18 g/cm³",
+      "url": "https://en.wikipedia.org/wiki/Poly(methyl_methacrylate)",
+      "accessed": "2026-12-22"
+    }
+  },
+  "bodies": [
+    {
+      "id": "plate",
+      "mass": {
+        "value": 0.0701,
+        "source": "pmma",
+        "as": "1.18 g/cm³",
+        "note": "180 x 110 x 3 mm plate at 1.18 g/cm³, ignoring holes"
+      },
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.18,
+            0.11,
+            0.003
+          ],
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "color": "#bcd7e6",
+          "finish": "acrylic"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "deck",
+      "body": "plate",
+      "kind": "flat",
+      "pos": [
+        0.0,
+        0.0,
+        0.0015
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "area": [
+        0.085,
+        0.05
+      ]
+    },
+    {
+      "id": "underside",
+      "body": "plate",
+      "kind": "flat",
+      "pos": [
+        0.0,
+        0.0,
+        -0.0015
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "area": [
+        0.085,
+        0.05
+      ]
+    },
+    {
+      "id": "motorLeft",
+      "body": "plate",
+      "kind": "tt-mount",
+      "pos": [
+        0.045,
+        0.046,
+        -0.0015
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "motorRight",
+      "body": "plate",
+      "kind": "tt-mount",
+      "pos": [
+        0.045,
+        -0.046,
+        -0.0015
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "front",
+      "body": "plate",
+      "kind": "flat-edge",
+      "pos": [
+        0.09,
+        0.0,
+        0.014
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ]
+    }
+  ]
+}
