@@ -41,7 +41,8 @@ On a quiet computer the Node figure should land near the last column. That's an 
 
 ## Not done yet
 
-- Milestone 3 is next: Claude Code builds and fixes firmware through MCP.
+- The other half of milestone 3: Claude Code doing the job by itself from one sentence. Everything for it is built and rehearsed, but no real attempt has been made, because it uses Warren's plan. [The command is here](swarm/results/06-ai-tools.md).
+- Milestone 4 is next: bring your own STEP part.
 - The rest of the work is written up as ten jobs in [swarm/](swarm/README.md), done one after another rather than all at once. [QUEUE.md](swarm/QUEUE.md) says which are done.
 - Import, Shapes and AI are empty tabs, hidden unless the address ends in `?panels`.
 

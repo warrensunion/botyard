@@ -141,8 +141,9 @@ export class Session implements BenchApi {
     this.load(this.state.playing)
   }
 
+  /** Goes past the 999 the AI can run, so layouts it was scored on can be watched here. */
   setSeed(seed: number): void {
-    this.set({ seed: Math.max(0, Math.min(999, Math.round(seed) || 0)) })
+    this.set({ seed: Math.max(0, Math.min(9999, Math.round(seed) || 0)) })
     this.load(this.state.playing)
   }
 

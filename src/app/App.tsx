@@ -158,7 +158,7 @@ function Transport({ session, state }: { session: Session; state: State }) {
       </p>
       <label className="seed" title="Shifts where things start. 0 is the standard layout.">
         Layout
-        <input type="number" min={0} max={999} value={seed} onChange={(e) => session.setSeed(e.target.valueAsNumber)} />
+        <input type="number" min={0} max={9999} value={seed} onChange={(e) => session.setSeed(e.target.valueAsNumber)} />
       </label>
     </div>
   )

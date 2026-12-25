@@ -147,6 +147,13 @@ through `ChatModel`, and tests use `RecordedModel`, which costs nothing.
 - No tool may change a part, robot, task or goal, or say how to.
 - Results put events first, say which values the robot could sense itself, and stay short.
 - Firmware runs only on the emulated chip. Sketches are compiled, never run on this computer.
+- **MCP.** `.mcp.json` starts `src/ai/mcp/server.ts`, which offers the nine tools and logs to stderr only. Each session is kept in
+  `runs/sessions/`, which git ignores.
+- **The seal** (`src/ai/lab/seal.ts`). Every result names the commit and the hashes of the task, robot, parts, goals and simulator.
+  If any of those files differs from the last commit, nothing is scored, and the message names the file.
+- **Layouts.** The AI can run seeds 0 to 999. Scores use 1001 and up.
+- **Recordings** (`src/ai/recording.ts`) hold what was said, each tool call and result, and the compiled program for each run, so the
+  chat panel can replay one without a compiler. `made` says who played it.
 
 ## Who owns what
 

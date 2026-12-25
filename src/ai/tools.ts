@@ -58,5 +58,5 @@ export interface ToolResult {
 }
 
 export interface ToolRunner {
-  call(name: ToolName, input: unknown, onProgress?: (message: string) => void): Promise<ToolResult>
+  call(name: ToolName, input: unknown, onProgress?: (message: string) => void, signal?: AbortSignal): Promise<ToolResult>
 }
