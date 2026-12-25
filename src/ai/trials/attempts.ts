@@ -27,24 +27,26 @@ const { values, positionals } = parseArgs({
     model: { type: 'string', default: 'opus' },
     layouts: { type: 'string', default: '10' },
     'max-turns': { type: 'string', default: '60' },
+    /** A try that takes longer is stopped, and doesn't count. */
+    minutes: { type: 'string', default: '45' },
     claude: { type: 'string', multiple: true, default: ['claude'] },
     out: { type: 'string' },
     rehearse: { type: 'boolean', default: false },
     'use-my-plan': { type: 'boolean', default: false },
   },
 })
-const whole = (name: 'tries' | 'layouts' | 'max-turns', most: number) => {
+const whole = (name: 'tries' | 'layouts' | 'max-turns' | 'minutes', most: number) => {
   const n = Number(values[name])
   if (!Number.isInteger(n) || n < 1 || n > most) throw new Error(`--${name} has to be a whole number from 1 to ${most}`)
   return n
 }
-const [tries, layouts, maxTurns] = [whole('tries', 100), whole('layouts', 50), whole('max-turns', 200)]
+const [tries, layouts, maxTurns, minutes] = [whole('tries', 100), whole('layouts', 50), whole('max-turns', 200), whole('minutes', 600)]
 const robot = positionals[0] ?? 'examples/wall-stopper'
 const setup = readSetup(robot)
 const board = Object.keys(setup.sketches)[0]!
 const seal = sealFiles(setup.root, { task: setup.taskFile, robot: setup.robotFile })
 
-console.log(`${tries} fresh ${tries > 1 ? 'tries' : 'try'} by ${values.rehearse ? 'a pretend model' : `Claude Code (${values.model})`} at "${setup.task.ask}", up to ${maxTurns} turns each. Then ${layouts} unseen layouts to score each one.`)
+console.log(`${tries} fresh ${tries > 1 ? 'tries' : 'try'} by ${values.rehearse ? 'a pretend model' : `Claude Code (${values.model})`} at "${setup.task.ask}", up to ${maxTurns} turns and ${minutes} minutes each. Then ${layouts} unseen layouts to score each one.`)
 if (values.rehearse && values['use-my-plan']) throw new Error('Pick one: --rehearse or --use-my-plan')
 if (!values.rehearse && !values['use-my-plan']) {
   console.log('Nothing was started. This uses up part of your Claude plan, so it needs --use-my-plan. To try everything but the model for free, use --rehearse.')
@@ -74,7 +76,7 @@ for (let i = 1; i <= tries; i++) {
   const session = join(here, 'session')
   const model = script && (await pretendModel(script.events))
   const began = performance.now()
-  const a = await attempt({ claude: values.claude, robot, ask: setup.task.ask, folder: here, model: values.model, maxTurns, ...(model ? { pretendUrl: model.url } : {}) })
+  const a = await attempt({ claude: values.claude, robot, ask: setup.task.ask, folder: here, model: values.model, maxTurns, timeoutMs: minutes * 60_000, ...(model ? { pretendUrl: model.url } : {}) })
   model?.close()
   const recording: Recording = {
     format: 'botyard.recording/1', title: setup.task.title, ask: setup.task.ask, example: basename(robot),
