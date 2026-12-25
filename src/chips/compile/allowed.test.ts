@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { refuse } from './allowed.ts'
+import { filesOpened, readsFiles, refuse } from './allowed.ts'
 
 describe('what a sketch may ask of the compiler', () => {
   it.each([
@@ -38,5 +38,13 @@ describe('what a sketch may ask of the compiler', () => {
 
   it('names the line as the person sees it', () => {
     expect(refuse('int a;\n#define X \\\n  1\n#include "C:/x"\n')?.line).toBe(4)
+  })
+})
+
+describe('what the compiler made of it', () => {
+  it.each(['\t.incbin "x"', 'a: .INCLUDE "x"', 'nop $ .incbin "x"', '\t.macro m', '\t.irpc c, abc', '\t.rept 2', '\t.mri 1', '\t.string ".incbin"'])('refuses %j', (line) => expect(readsFiles(`\t.text\n${line}\n`)).toBe(true))
+  it('allows what it normally writes', () => expect(readsFiles('\t.section\t.text.setup,"ax",@progbits\n.global\tsetup\n\t.type\tsetup, @function\nsetup:\n\tldi r24,lo8(.LC0)\n\t.string\t"include"\n')).toBe(false))
+  it('lists the files it opened', () => {
+    expect(filesOpened('# 1 "sketch.cpp"\n# 1 "<built-in>"\n# 1 "<command-line>"\n# 1 "C:\\\\a\\\\b.h" 1 3 4\nint x;\n# 2 "sketch.cpp" 2\n')).toEqual(['sketch.cpp', 'C:\\a\\b.h'])
   })
 })

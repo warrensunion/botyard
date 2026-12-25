@@ -43,6 +43,7 @@ describe('what Claude is started with', () => {
     expect(badStart({ type: 'system', tools: [...tools, 'Read'] }, false)).toMatch(/shouldn't have: Read/)
     expect(badStart({ type: 'system', tools: tools.slice(1) }, false)).toMatch(/without our tools: mcp__botyard__read_build/)
     expect(badStart({ type: 'system', tools, apiKeySource: 'ANTHROPIC_API_KEY' }, false)).toMatch(/bill an API key/)
+    expect(badStart({ type: 'system', tools }, false)).toMatch(/didn't say/)
   })
 })
 

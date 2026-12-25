@@ -234,12 +234,14 @@ export class Lab implements ToolRunner {
     const steps = Math.max(1, Math.round((end - start) / LOOK_EVERY))
     const rows = Math.min(as === 'stats' ? ROWS : POINTS, steps)
     const edge = (i: number) => start + (Math.round((i * steps) / rows) * (end - start)) / steps
+    // Otherwise every supply seems to dip to nothing at the start. Someone looking that closely still gets to see it.
+    const skipped = as === 'stats' && start < POWER_UP && edge(1) > 2 * POWER_UP
     const cell = (c: Channel, i: number) => {
-      const { low, mean, high } = sum(c, edge(i), edge(i + 1))
+      const { low, mean, high } = sum(c, skipped ? Math.max(edge(i), POWER_UP) : edge(i), edge(i + 1))
       return as === 'stats' ? `${show(low)} / ${show(mean)} / ${show(high)}` : show(mean)
     }
     return yes([
-      as === 'stats' ? 'Lowest / mean / highest in each stretch. "-" means nothing was driving the wire.' : `The mean over each ${(((end - start) / rows) * 1000).toFixed(0)} ms, from the time shown. Ask for a shorter stretch to see more detail.`,
+      as === 'stats' ? 'Lowest / mean / highest in each stretch. "-" means nothing was driving the wire.' + (skipped ? ` Leaves out the first ${POWER_UP} s, while the power comes on.` : '') : `The mean over each ${(((end - start) / rows) * 1000).toFixed(0)} ms, from the time shown. Ask for a shorter stretch to see more detail.`,
       ...found.map((c, i) => `${channels[i]}: ${c!.label}${c!.unit ? `, ${c!.unit}` : ''}${c!.sensed ? '. The sketch can read this' : '. Test equipment only'}`),
       '',
       `seconds | ${channels.join(' | ')}`,

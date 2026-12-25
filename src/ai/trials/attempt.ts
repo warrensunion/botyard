@@ -85,7 +85,7 @@ export function badStart(line: Line, pretend: boolean): string | null {
   if (extra.length) return `Claude started with tools it shouldn't have: ${extra.join(', ')}`
   const missing = [...OURS].filter((name) => !line.tools?.includes(name))
   if (missing.length) return `Claude started without our tools: ${missing.join(', ')}. The server is ${line.mcp_servers?.find((s) => s.name === 'botyard')?.status ?? 'missing'}`
-  if (!pretend && line.apiKeySource !== undefined && !PLAN.includes(line.apiKeySource)) return `Claude would bill an API key (${line.apiKeySource}) and not use the plan`
+  if (!pretend && !PLAN.includes(line.apiKeySource ?? '')) return line.apiKeySource ? `Claude would bill an API key (${line.apiKeySource}) and not use the plan` : "Claude didn't say whether it would bill an API key"
   return null
 }
 
