@@ -21,5 +21,6 @@ in `tests/bench.ts` holds a part still and feeds it power.
 **Done when**
 - Every new part is compared with its datasheet or a hand calculation, on the bench.
 - The wiring check catches 12 planted mistakes and says nothing about the example robots.
-- A line follower with your sensor and encoder parts drives a loop in a test.
+- A line follower with your sensor and encoder parts drives a loop of black tape on white card, in a test. Tape and card are task objects with
+  `collide: false`, and a ray's `shade` says how light the surface is.
 - The circuit solver costs no more per step than it did, measured with `npm run speed`.

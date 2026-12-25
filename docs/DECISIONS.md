@@ -14,6 +14,11 @@ Newest first. Each says what we chose, why, and what would change our mind.
 - **Swarm jobs get their own git worktrees,** inside `.claude/worktrees/`. They borrow the main folder's installed packages and Arduino
   compiler, so each costs only its source files.
 
+- **Sketches can't use `##`, `#line`, assembly directives or includes by path.** Each could make the compiler read any file on this
+  computer into the program or an error message, and sketches can come from an AI. Real sketches almost never need them.
+- **When only one surface names a material, the object being touched decides the friction.** MuJoCo would take the grippier side.
+- **The Uno's regulator stops at 1.5 A,** the typical figure in its datasheet. Real ones range from 1.0 to 2.2 A.
+
 ## December 23, 2026
 
 - **We solve motor current ourselves** and give MuJoCo the torque. Its own DC motor gets the stall current of a geared motor wrong, so a

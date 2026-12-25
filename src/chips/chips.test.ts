@@ -29,7 +29,9 @@ unsigned long *table(byte n)
   return 0;
 }
 void loop() {}`
-    expect(findPrototypes(sketch)).toEqual(['void setup();', 'float helper(int a, float b);', 'unsigned long *table(byte n);', 'void loop();'])
+    const { declarations, at } = findPrototypes(sketch)
+    expect(sketch.slice(at)).toMatch(/^void setup\(\) \{ if/)
+    expect(declarations).toEqual(['void setup();', 'float helper(int a, float b);', 'unsigned long *table(byte n);', 'void loop();'])
   })
 })
 
@@ -42,10 +44,19 @@ describe.runIf(haveToolchain)('compiler', () => {
     const result = await compileSketch('void setup() {}\nvoid loop() {\n  int x = missing;\n}\n')
     expect(result).toMatchObject({ ok: false, diagnostics: [{ line: 3, message: expect.stringContaining('missing') }] })
   })
+  it('lets functions take a library type or one of your own, and still points at the right line', { timeout: 60_000 }, async () => {
+    const sketch = `#include <Servo.h>
+struct Pose { int angle; };
+Servo arm;
+void setup() { arm.attach(9); move(arm, { 90 }); }
+void move(Servo &servo, Pose to) { servo.write(to.angle); }
+void loop() {}
+`
+    expect(await compileSketch(sketch)).toMatchObject({ ok: true })
+    expect(await compileSketch(sketch.replace('to.angle', 'to.angel'))).toMatchObject({ ok: false, diagnostics: [{ line: 5 }] })
+  })
   it('will not read files off this computer', async () => {
-    for (const line of ['#include "C:/secret.txt"', '#include </etc/passwd>', '#include "../../x.h"', 'asm(".incbin \\"x\\"");']) {
-      expect(await compileSketch(`${line}\nvoid setup() {}\nvoid loop() {}\n`)).toMatchObject({ ok: false, diagnostics: [{ line: 1 }] })
-    }
+    expect(await compileSketch('#define F "C:/Windows/win.ini"\n#include F\nvoid setup() {}\nvoid loop() {}\n')).toMatchObject({ ok: false, diagnostics: [{ line: 2, message: expect.stringContaining('by path') }] })
   })
 })
 

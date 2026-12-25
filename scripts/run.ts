@@ -4,17 +4,18 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { compileSketch } from '../src/chips/compile/compile.ts'
 import { parseHex } from '../src/chips/hex.ts'
-import { RobotFile, TaskFile } from '../src/core/format.ts'
+import { ExampleFile, RobotFile, TaskFile } from '../src/core/format.ts'
 import { LIBRARY } from '../src/parts/library.ts'
 import { Simulation } from '../src/sim/simulation.ts'
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { task: { type: 'string', default: 'stop-before-wall' }, seed: { type: 'string', default: '0' }, serial: { type: 'boolean', default: false } },
+  options: { task: { type: 'string' }, seed: { type: 'string', default: '0' }, serial: { type: 'boolean', default: false } },
 })
 const folder = positionals[0] ?? 'examples/wall-stopper'
 const robot = RobotFile.parse(JSON.parse(readFileSync(join(folder, 'robot.json'), 'utf8')))
-const task = TaskFile.parse(JSON.parse(readFileSync(join('tasks', `${values.task}.json`), 'utf8')))
+const taskId = values.task ?? ExampleFile.parse(JSON.parse(readFileSync(join(folder, 'example.json'), 'utf8'))).task
+const task = TaskFile.parse(JSON.parse(readFileSync(join('tasks', `${taskId}.json`), 'utf8')))
 
 const programs: Record<string, Uint8Array> = {}
 for (const [board, file] of Object.entries(robot.firmware)) {

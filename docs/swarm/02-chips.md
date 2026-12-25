@@ -18,7 +18,8 @@ ways that would look like bugs in someone's code.
 4. **Fix what avr8js gets wrong,** listed in RESEARCH.md section 3: PWM high for one count too few, interrupts entered in 2
    cycles instead of 4, wrong status flags. Check each against the ATmega328P datasheet or Microchip's instruction manual. Then add input
    capture and sleep.
-5. **More libraries** in the compiler: Wire, SPI and EEPROM, which come with the Arduino core.
+5. **More libraries** in the compiler: Wire, SPI and EEPROM, which come with the Arduino core. Keep `allowed.ts` as strict as it is: sketches
+   can come from an AI or a stranger.
 6. **Friendlier compile errors** for the five mistakes beginners make most, keeping the compiler's own words beside them.
 
 **Done when**

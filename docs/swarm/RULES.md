@@ -39,6 +39,7 @@ copies easy to merge, and keep this laptop usable.
 
 **Work**
 - Write each test first and watch it fail. Compare with a datasheet or a hand calculation, not with what the code already gives.
+- Test logic in plain `.test.ts` files. There's no fake browser installed, so check what people see in the real app.
 - Match the code that's there: short files, plain names, comments only for reasons the code can't show.
 - Anything a person sees should look like the rest of the app. Open it and use it before you call it done.
 

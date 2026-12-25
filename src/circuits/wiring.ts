@@ -82,6 +82,14 @@ export class Wiring {
     return low ? 0 : high || pull
   }
 
+  /** Voltage on a digital wire, against its sender's own ground. NaN if nothing is driving it. */
+  shown(net: number): number {
+    const drives = [...(this.drives.get(net)?.values() ?? [])].filter((d) => d.state !== 'float')
+    if (!drives.length) return NaN
+    if (drives.some((d) => d.state === 'low')) return 0
+    return Math.max(...drives.map((d) => d.volts))
+  }
+
   private refresh(net: number): void {
     const drives = [...(this.drives.get(net) ?? [])]
     const strong = drives.filter(([, d]) => d.state === 'low' || d.state === 'high')

@@ -1,9 +1,28 @@
 // What the app gives a panel, and what a panel gives the app. Import, Shapes and AI each plug in through this.
 import type { ComponentType } from 'react'
+import type { Diagnostic } from '../chips/compile/compile.ts'
 import type { PartLibrary } from '../core/assembly.ts'
 import type { PartFile, RobotFile, TaskFile } from '../core/format.ts'
 import type { GoalReport } from '../sim/goals.ts'
 import type { SimEvent } from '../sim/simulation.ts'
+
+export type Build =
+  /** The program that came with the example, or with `open`. */
+  | { state: 'shipped' }
+  | { state: 'building' }
+  | { state: 'built'; flashBytes: number; ramBytes: number }
+  | { state: 'failed'; message: string; diagnostics: Diagnostic[] }
+
+/** Everything needed to put a robot on the bench and run it, with no compiler. */
+export interface Setup {
+  robot: RobotFile
+  task: TaskFile
+  /** Which part runs the sketch. */
+  board: string
+  sketch: string
+  /** The sketch, compiled. */
+  hex: string
+}
 
 export interface BenchState {
   readonly robot: RobotFile
@@ -11,9 +30,15 @@ export interface BenchState {
   readonly library: PartLibrary
   readonly example: { readonly task: TaskFile; /** Which part runs the sketch. */ readonly board: string }
   readonly sketch: string
+  /** The sketch now on the chip. */
+  readonly uploaded: string
+  readonly build: Build
+  /** Which layout of the task. 0 is the one drawn, and others move things a little. */
+  readonly seed: number
   readonly phase: 'loading' | 'ready' | 'failed'
   readonly playing: boolean
   readonly time: number
+  /** Null until the current run has something to say. */
   readonly goal: GoalReport | null
   readonly events: readonly SimEvent[]
   readonly serial: string
@@ -23,12 +48,16 @@ export interface BenchApi {
   /** Both are safe to hand straight to React's useSyncExternalStore. */
   readonly subscribe: (listener: () => void) => () => void
   readonly get: () => BenchState
+  /** Clears the bench and puts this on it, at the start. */
+  open(setup: Setup): void
   /** Puts a changed robot on the bench, back at the start. */
   setRobot(robot: RobotFile): void
   /** Adds a part to the library, or replaces one of the person's own. Shipped parts can't be replaced. */
   addPart(part: PartFile): void
   edit(sketch: string): void
-  upload(): Promise<void>
+  /** Compiles the sketch and, if that works, runs it from the start. Asked again while compiling, it gives the same answer. */
+  upload(): Promise<Build>
+  setSeed(seed: number): void
   toggle(): void
   restart(): void
 }

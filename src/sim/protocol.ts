@@ -25,7 +25,7 @@ export type ToWorker =
 
 /** `run` counts loads, so messages from a run that was replaced can be ignored. */
 export type FromWorker =
-  | { type: 'ready'; run: number; bodies: string[]; probes: ProbeInfo[]; task: TaskFile; poses: Float32Array }
+  | { type: 'ready'; run: number; bodies: string[]; probes: ProbeInfo[]; /** The pins joined by each wire. */ wires: string[][]; task: TaskFile; poses: Float32Array }
   | {
       type: 'frame'
       run: number
@@ -35,7 +35,7 @@ export type FromWorker =
       speed: number | null
       /** [x, y, z, qw, qx, qy, qz] per body, in the order given by `ready`. */
       poses: Float32Array
-      /** Rows of [low, high] per probe, one row per SAMPLE_SECONDS. */
+      /** Rows of [low, high] per probe, then per wire in volts, one row per SAMPLE_SECONDS. NaN where nothing drives a wire. */
       samples: Float32Array
       serial: string
       events: SimEvent[]

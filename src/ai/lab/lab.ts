@@ -44,14 +44,14 @@ export class Lab implements ToolRunner {
   private build(): ToolResult {
     const parts = Object.entries(this.robot.parts).map(([id, p]) => `- ${id}: ${LIBRARY.get(p.part)?.name ?? p.part}`)
     const wires = this.robot.wires.map((w) => `- ${w.from} to ${w.to}`)
-    const boards = [...this.sketches].map(([board, text]) => `- ${board}, hash ${hash(text)}`)
+    const boards = [...this.sketches].map(([board, text]) => `${board}, hash ${hash(text)}:\n${text}`)
     return yes([`Task: ${this.task.ask}`, 'Parts:', ...parts, 'Wires:', ...wires, 'Firmware:', ...boards].join('\n'))
   }
 
   private write({ board, source, baseHash }: ToolInput<'write_firmware'>): ToolResult {
     const now = this.sketches.get(board)
     if (now === undefined) return no(`There is no board called "${board}". The boards are: ${[...this.sketches.keys()].join(', ')}`)
-    if (baseHash !== undefined && baseHash !== hash(now)) return no(`The sketch has changed since ${baseHash}. It is now ${hash(now)}. Read it again first.`)
+    if (baseHash !== undefined && baseHash !== hash(now)) return no(`The sketch has changed since ${baseHash}. It is now ${hash(now)}. Call read_build to see it first.`)
     this.sketches.set(board, source)
     this.programs.delete(board)
     return yes(`Saved. Its hash is ${hash(source)}. Compile it next.`)
@@ -62,6 +62,7 @@ export class Lab implements ToolRunner {
     if (source === undefined) return no(`There is no board called "${board}"`)
     const result = await compileSketch(source)
     if (!result.ok) return no(result.diagnostics.slice(0, 10).map((d) => `line ${d.line ?? '?'}: ${d.message}`).join('\n'))
+    if (this.sketches.get(board) !== source) return no('The sketch changed while this was compiling, so nothing was loaded. Compile again.')
     this.programs.set(board, parseHex(result.hex))
     return yes(`Compiled: ${result.flashBytes} of 32256 bytes of flash, ${result.ramBytes} of 2048 of memory.`)
   }

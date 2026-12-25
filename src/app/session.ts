@@ -8,14 +8,8 @@ import type { GoalReport } from '../sim/goals.ts'
 import type { FromWorker, ToWorker } from '../sim/protocol.ts'
 import type { SimEvent } from '../sim/simulation.ts'
 import { EXAMPLES, type Example } from './examples.ts'
-import type { BenchApi } from './panel.ts'
+import type { BenchApi, Build, Setup } from './panel.ts'
 import { Traces } from './traces.ts'
-
-export type Build =
-  | { state: 'shipped' }
-  | { state: 'building' }
-  | { state: 'built'; flashBytes: number; ramBytes: number }
-  | { state: 'failed'; message: string; diagnostics: Diagnostic[] }
 
 export interface State {
   example: Example
@@ -64,6 +58,7 @@ export class Session implements BenchApi {
   private hex: string
   private loaded: Loaded | null = null
   private lastText = 0
+  private uploading: Promise<Build> | null = null
   /** Arrived since the page's text last changed. */
   private waiting: Partial<State> = {}
 
@@ -95,7 +90,7 @@ export class Session implements BenchApi {
   /** Puts the robot back at the start with the program now on the chip. */
   private load(play: boolean): void {
     this.waiting = {}
-    this.set({ phase: 'loading', error: null, playing: false, time: 0, speed: null, events: [], serial: '' })
+    this.set({ phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '' })
     const { robot, custom, seed, example } = this.state
     this.send({ type: 'load', run: ++this.run, robot, custom, task: example.task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
   }
@@ -110,7 +105,7 @@ export class Session implements BenchApi {
     if (m.type === 'failed') return this.set({ phase: 'failed', playing: false, error: m.message })
     if (m.type === 'ready') {
       this.loaded = { robot: this.state.robot, library: this.state.library, task: m.task, bodies: m.bodies, poses: m.poses }
-      this.set({ phase: 'ready', traces: new Traces(m.probes) })
+      this.set({ phase: 'ready', traces: new Traces(m.probes, m.wires) })
       this.onLoaded?.(this.loaded)
       for (const draw of this.drawHooks) draw()
       return
@@ -175,16 +170,25 @@ export class Session implements BenchApi {
     this.load(playing)
   }
 
+  /** Clears the bench, keeping the person's own parts and speed. */
+  private place(example: Example): void {
+    this.hex = example.hex
+    const { rate, traces, custom, library } = this.state
+    this.set({ ...starting(example), rate, traces, custom, library })
+    this.load(false)
+  }
+
+  open(setup: Setup): void {
+    this.place({ id: '', name: setup.robot.name, ...setup })
+  }
+
   choose(id: string): void {
     const example = EXAMPLES.find((e) => e.id === id)
     if (!example) return
     const url = new URL(location.href)
     url.searchParams.set('example', id)
     history.replaceState(null, '', url)
-    this.hex = example.hex
-    const { rate, traces, custom, library } = this.state
-    this.set({ ...starting(example), rate, traces, custom, library })
-    this.load(false)
+    this.place(example)
   }
 
   edit(sketch: string): void {
@@ -195,10 +199,13 @@ export class Session implements BenchApi {
     this.send({ type: 'serial', text })
   }
 
-  /** Compiles the sketch, puts it on the chip and runs it from the start. */
-  async upload(): Promise<void> {
-    const { sketch, example, build } = this.state
-    if (build.state === 'building') return
+  upload(): Promise<Build> {
+    this.uploading ??= this.compile().then(() => this.state.build).finally(() => (this.uploading = null))
+    return this.uploading
+  }
+
+  private async compile(): Promise<void> {
+    const { sketch, example } = this.state
     this.set({ build: { state: 'building' } })
     const failed = (message: string, diagnostics: Diagnostic[] = []) => this.set({ build: { state: 'failed', message, diagnostics } })
     try {

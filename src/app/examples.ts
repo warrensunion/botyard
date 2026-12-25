@@ -1,11 +1,4 @@
-import { RobotFile, TaskFile } from '../core/format.ts'
-import wallTask from '../../tasks/stop-before-wall.json' with { type: 'json' }
-import brownOutHex from '../../examples/brown-out/brown-out.hex?raw'
-import brownOutSketch from '../../examples/brown-out/brown-out.ino?raw'
-import brownOutRobot from '../../examples/brown-out/robot.json' with { type: 'json' }
-import wallStopperRobot from '../../examples/wall-stopper/robot.json' with { type: 'json' }
-import wallStopperHex from '../../examples/wall-stopper/wall-stopper.hex?raw'
-import wallStopperSketch from '../../examples/wall-stopper/wall-stopper.ino?raw'
+import { ExampleFile, RobotFile, TaskFile } from '../core/format.ts'
 
 export interface Example {
   id: string
@@ -19,12 +12,26 @@ export interface Example {
   hex: string
 }
 
-const example = (id: string, name: string, robot: unknown, sketch: string, hex: string): Example => {
-  const parsed = RobotFile.parse(robot)
-  return { id, name, robot: parsed, task: TaskFile.parse(wallTask), board: Object.keys(parsed.firmware)[0]!, sketch: sketch.replaceAll('\r\n', '\n'), hex }
+const json = import.meta.glob<unknown>(['../../examples/*/*.json', '../../tasks/*.json'], { eager: true, import: 'default' })
+const text = import.meta.glob<string>(['../../examples/*/*.ino', '../../examples/*/*.hex'], { eager: true, import: 'default', query: '?raw' })
+
+function need<T>(files: Record<string, T>, path: string): T {
+  const found = files[`../../${path}`]
+  if (found === undefined) throw new Error(`There is no ${path}`)
+  return found
 }
 
-export const EXAMPLES: Example[] = [
-  example('wall-stopper', 'Wall stopper', wallStopperRobot, wallStopperSketch, wallStopperHex),
-  example('brown-out', 'Brown-out', brownOutRobot, brownOutSketch, brownOutHex),
-]
+/** Every folder in examples/ that has an example.json, so adding one needs no change here. */
+export const EXAMPLES: Example[] = Object.keys(json)
+  .flatMap((path) => /examples\/([^/]+)\/example\.json$/.exec(path)?.[1] ?? [])
+  .map((id) => {
+    const { name, task, order } = ExampleFile.parse(need(json, `examples/${id}/example.json`))
+    const robot = RobotFile.parse(need(json, `examples/${id}/robot.json`))
+    const [board, sketch] = Object.entries(robot.firmware)[0] ?? []
+    if (!board || !sketch) throw new Error(`${id} has no sketch, and an example needs one`)
+    return {
+      order, id, name, robot, board, task: TaskFile.parse(need(json, `tasks/${task}.json`)),
+      sketch: need(text, `examples/${id}/${sketch}`).replaceAll('\r\n', '\n'), hex: need(text, `examples/${id}/${sketch.replace(/\.ino$/, '.hex')}`),
+    }
+  })
+  .sort((a, b) => a.order - b.order)

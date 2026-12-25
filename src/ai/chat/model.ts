@@ -24,8 +24,8 @@ export class RecordedModel implements ChatModel {
   }
   async *send(_message: string, signal: AbortSignal): AsyncGenerator<ChatEvent> {
     for (const event of this.events) {
-      if (signal.aborted) return
       if (this.gapMs) await new Promise((done) => setTimeout(done, this.gapMs))
+      if (signal.aborted) return
       yield event
     }
   }

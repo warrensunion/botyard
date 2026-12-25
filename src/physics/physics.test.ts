@@ -28,15 +28,14 @@ const box: Shape = { type: 'box', size: [0.03, 0.03, 0.05], pos: [0, 0, 0], quat
 const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z): [number, number, number] => [x * 0.015, y * 0.015, z * 0.025])))
 const MASS = 0.03
 
-async function scene(blockAt: [number, number, number]) {
+const room = { format: 'botyard.task/1', id: 'hold', title: '', ask: '', timeLimit: 1, start: { pos: [0, 0, 0] }, goals: [{ type: 'moved', atLeast: 1 }] }
+
+async function scene(blockAt: [number, number, number], also: object[] = []) {
   const robot = RobotFile.parse({ format: 'botyard.robot/1', name: 'Clamp', root: 'clamp', parts: { clamp: { part: 'clamp' } }, mounts: [], wires: [] })
   const assembly = assemble(robot, new Map([['clamp', clamp]]))
-  const { objects } = TaskFile.parse({
-    format: 'botyard.task/1', id: 'hold', title: '', ask: '', timeLimit: 1, start: { pos: [0, 0, 0] }, goals: [{ type: 'moved', atLeast: 1 }],
-    objects: [{ id: 'block', shape: box, mass: MASS, material: 'wood', pos: blockAt }],
-  })
+  const { objects } = TaskFile.parse({ ...room, objects: [{ id: 'block', shape: box, mass: MASS, material: 'wood', pos: blockAt }, ...also] })
   const xml = writeModel(assembly, new Map(), { timestep: 0.001, start: { pos: [0, 0, 0], yaw: 0 }, objects })
-  return new MujocoEngine(await loadEngine(), xml, assembly.bodies.map((b) => b.name), ['block'], ['clamp.left', 'clamp.right'])
+  return new MujocoEngine(await loadEngine(), xml, assembly.bodies.map((b) => b.name), objects.map((o) => o.id), ['clamp.left', 'clamp.right'])
 }
 
 const heightOf = (e: MujocoEngine, body: string) => {
@@ -111,5 +110,46 @@ describe('a mesh made of points', () => {
     }
     expect(heights[0]).toBeCloseTo(0.025, 4)
     expect(heights[1]).toBeCloseTo(heights[0]!, 5)
+  })
+})
+
+describe('surfaces', () => {
+  /** A block on a tilted robot plate that says nothing about its material, or on the floor. */
+  const slide = async (friction: number, on: 'floor' | 'robot') => {
+    const plate = PartFile.parse({
+      format: 'botyard.part/1', id: 'plate', name: 'Plate', category: 'structure', summary: 'Test plate', sources: {},
+      bodies: [{ id: 'plate', mass: est(50), shapes: [{ type: 'box', size: [1, 1, 0.1], pos: [0, 0, 0.05] }] }],
+    })
+    const robot = RobotFile.parse({ format: 'botyard.robot/1', name: 'Plate', root: 'plate', parts: { plate: { part: 'plate' } }, mounts: [], wires: [] })
+    const assembly = assemble(robot, new Map([['plate', plate]]))
+    const { objects } = TaskFile.parse({ ...room, objects: [{ id: 'block', shape: box, mass: MASS, friction, pos: on === 'robot' ? [0, 0, 0.125] : [2, 0, 0.025] }] })
+    // A sideways pull of a fifth of gravity, by tilting gravity itself.
+    const xml = writeModel(assembly, new Map(), { timestep: 0.001, start: { pos: [0, 0, 0], yaw: 0 }, objects }).replace('<option ', '<option gravity="1.962 0 -9.81" ')
+    const e = new MujocoEngine(await loadEngine(), xml, ['plate.plate'], ['block'], [])
+    for (let i = 0; i < 500; i++) e.step()
+    const speed = e.speed('block')
+    e.dispose()
+    return speed
+  }
+  it.each(['floor', 'robot'] as const)('use an object\'s own friction on the %s, not the grippier side\'s', async (on) => {
+    // Coulomb: it speeds up at (0.2 - 0.1) g and not at all once friction passes 0.2.
+    expect(await slide(0.1, on)).toBeCloseTo(0.1 * G * 0.5, 1)
+    expect(await slide(0.3, on)).toBeLessThan(0.01)
+  })
+
+  it('send back light by colour, and marks can be seen but not touched', async () => {
+    const e = await scene([0.5, 0, 0.025], [
+      { id: 'paper', shape: { type: 'box', size: [0.4, 0.4, 0.001], color: '#ffffff', collide: false }, pos: [0.5, 0, 0.001] },
+      { id: 'tape', shape: { type: 'box', size: [0.02, 0.4, 0.001], color: '#101010', collide: false }, pos: [0.6, 0, 0.002] },
+    ])
+    for (let i = 0; i < 300; i++) e.step()
+    // The block sits on the floor, as if the paper weren't there.
+    expect(heightOf(e, 'block')).toBeCloseTo(0.025, 4)
+    const below = (x: number) => e.ray('clamp.stand', [x, 0, 0.2], [0, 0, -1], 1)!
+    expect(below(0.55)).toMatchObject({ body: 'paper', shade: 1 })
+    expect(below(0.6).body).toBe('tape')
+    expect(below(0.6).shade).toBeLessThan(0.01)
+    expect(below(1).body).toBe('floor')
+    e.dispose()
   })
 })

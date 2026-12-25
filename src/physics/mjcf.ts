@@ -13,6 +13,16 @@ export interface WorldSetup {
 
 export const GROUP = { floor: 0, robot: 1, object: 2 } as const
 export const FLOOR_FRICTION = 0.6
+/** The green cutting mat. */
+const FLOOR_COLOR = '#1f5b50'
+
+/** Brightness of a colour, 0 to 1. Squaring stands in for the screen's own curve, because every browser squares alike. */
+function shade(color: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** MuJoCo carries the shade as a grey, for `ray` to read back. */
+const grey = (color: string) => `rgba="${n(shade(color))} 0 0 1"`
 
 const n = (x: number) => {
   if (!Number.isFinite(x)) throw new Error('A size or position is not a number')
@@ -47,7 +57,7 @@ export function lowestPoint(shape: Shape, pose: Pose): number {
 
 /** The geoms for one shape, named `name`, or `name/0`, `name/1`... for the pieces of a mesh. */
 function geoms(shape: Shape, name: string, attributes: string, meshes: string[]): { xml: string; names: string[] } {
-  const rest = `pos="${list(shape.pos)}" quat="${list(shape.quat)}" ${attributes}`
+  const rest = `pos="${list(shape.pos)}" quat="${list(shape.quat)}" ${grey(shape.color)} ${attributes}`
   const one = (kind: string) => ({ xml: `<geom name="${text(name)}" ${kind} ${rest}/>`, names: [name] })
   switch (shape.type) {
     case 'box': return one(`type="box" size="${list(shape.size.map((s) => s / 2))}"`)
@@ -105,10 +115,11 @@ function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, tra
   // A body that gives its own inertia needs no mass on its shapes.
   const total = b.body.com && b.body.inertia ? 0 : solid.reduce((sum, s) => sum + volume(s), 0)
   const c = b.body.contact
-  // Priority 1 makes a part's own friction count, not the larger of the part's and the floor's.
+  // MuJoCo lets the grippier surface win unless one has priority. Here a wheel or foot (2) decides, then a task object (1),
+  // and a bare body on the floor gets the floor's friction.
   const friction = c
-    ? `friction="${list([c.sliding.value, c.torsional?.value ?? 0.005, c.rolling?.value ?? 0.0001])}" priority="1"${c.torsional || c.rolling ? ' condim="6"' : ''}`
-    : ''
+    ? `friction="${list([c.sliding.value, c.torsional?.value ?? 0.005, c.rolling?.value ?? 0.0001])}" priority="2"${c.torsional || c.rolling ? ' condim="6"' : ''}`
+    : `friction="${FLOOR_FRICTION} 0.005 0.0001"`
   const written = solid.map((s, i) => geoms(s, `${b.name}#${i}`, `group="${GROUP.robot}" ${total ? `mass="${n((mass * volume(s)) / total)}"` : ''} ${friction}`, extras.meshes))
   out.push(...written.map((g) => g.xml))
   if (b.body.material) extras.surfaces.robot.push({ material: b.body.material, geoms: written.flatMap((g) => g.names) })
@@ -136,9 +147,11 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
   const extras: Extras = { meshes: [], surfaces: { robot: [], objects: [] } }
   const objects = world.objects.map((o) => {
     const shapes = [o.shape, ...o.more]
-    const total = o.mass ? shapes.reduce((sum, s) => sum + volume(s), 0) : 0
-    const written = shapes.map((s, i) => geoms(s, `${o.id}#${i}`, `group="${GROUP.object}" friction="${n(o.friction)} 0.005 0.0001"${o.mass ? ` mass="${n((o.mass * volume(s)) / total)}"` : ''}`, extras.meshes))
-    if (o.material) extras.surfaces.objects.push({ material: o.material, geoms: written.flatMap((g) => g.names) })
+    const solid = shapes.filter((s) => s.collide)
+    const total = o.mass ? solid.reduce((sum, s) => sum + volume(s), 0) : 0
+    const mass = (s: Shape) => (o.mass ? ` mass="${n(s.collide ? (o.mass * volume(s)) / total : 0)}"` : '')
+    const written = shapes.map((s, i) => geoms(s, `${o.id}#${i}`, `group="${GROUP.object}" priority="1" friction="${n(o.friction)} 0.005 0.0001"${mass(s)}${s.collide ? '' : ' contype="0" conaffinity="0"'}`, extras.meshes))
+    if (o.material) extras.surfaces.objects.push({ material: o.material, geoms: written.flatMap((g, i) => (shapes[i]!.collide ? g.names : [])) })
     return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${written.map((g) => g.xml).join('')}</body>`
   })
   const robot = robotBody(root, children, traits, { pos: [x, y, z - lowest], quat: yaw }, extras)
@@ -153,7 +166,7 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
 <default><geom solref="0.004 1"/></default>
 ${extras.meshes.length ? `<asset>${extras.meshes.join('')}</asset>` : ''}
 <worldbody>
-<geom name="floor" type="plane" size="0 0 0.1" group="${GROUP.floor}" friction="${FLOOR_FRICTION} 0.005 0.0001"/>
+<geom name="floor" type="plane" size="0 0 0.1" group="${GROUP.floor}" ${grey(FLOOR_COLOR)} friction="${FLOOR_FRICTION} 0.005 0.0001"/>
 ${objects.join('\n')}
 ${robot}
 </worldbody>

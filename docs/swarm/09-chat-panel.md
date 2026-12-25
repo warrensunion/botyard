@@ -11,6 +11,7 @@ Say what the robot should do, and watch the AI write code, run it, see it fail a
 1. **The panel.** What you asked, what the AI said, and a card for each tool call: what it did, in words, and what came back. Runs show their
    verdict. Firmware changes show as a diff.
 2. **It drives the bench.** When the AI writes code or runs it, the real robot in the 3D view does it, so the person sees what it sees.
+   `bench.open` loads a recording's compiled programs with no compiler, and `setSeed` picks the same layout the AI ran.
 3. **Undo this turn,** which puts back the firmware from before.
 4. **Stop,** at any moment, cleanly.
 5. **A local connection to Claude Code,** in `server.ts`: it would start `claude -p` with only our tools. **Build it switched off, and never run it.**

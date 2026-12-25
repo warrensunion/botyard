@@ -28,14 +28,14 @@ Without the browser: `node scripts/run.ts examples/wall-stopper --serial`. Tests
 
 ## Speed on this laptop
 
-Measured with other programs holding the CPU at 100%.
+The wall stopper, on December 24 with other programs holding the CPU at 100%. **We haven't had a quiet moment to measure it properly yet.** Repeat it with `npm run heavy -- node scripts/speed.ts`, which also prints how busy the computer was.
 
-| Where | Wall stopper |
-|---|---|
-| Node, steady running | 2.1-2.7x real time |
-| Browser worker, pane hidden | 0.9-1.1x real time |
+| Where | Real time | For each second of CPU it got |
+|---|---|---|
+| Node, steady running | 1.3x | 2.3x |
+| The app, with the 3D view open | about 0.9x | not measured |
 
-The chip emulator is most of the work. The browser figure needs measuring again with the window visible and the machine quiet. If it is still near 1x, a faster chip core comes before bigger robots.
+On a quiet computer the Node figure should land near the last column. That's an expectation, not a measurement. Job 02 is there to raise it, because the chip emulator is most of the work.
 
 ## Not done yet
 
@@ -47,6 +47,8 @@ The chip emulator is most of the work. The browser figure needs measuring again 
 - The chip runs normally between 2.7 V and 4.5 V. A real Uno at 16 MHz is outside its rating there and may misbehave.
 - AA cell voltage is a straight line against charge, and motor rotor inertia and inductance are estimates. Each is marked in its part file.
 - Gear losses are judged on current averaged over 10 ms. There is no backlash.
+- The Uno's regulator limits its current but never overheats. A real one shuts down when hot.
+- How light a surface looks to a sensor comes from its drawn colour. Real sensors use infrared, where some black things are bright.
 
 ## Open questions for Warren
 

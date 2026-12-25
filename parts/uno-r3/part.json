@@ -456,6 +456,12 @@
         "source": "ncp1117",
         "as": "6 mA typical"
       },
+      "regulatorLimitAmps": {
+        "value": 1.5,
+        "source": "ncp1117",
+        "as": "1000 mA minimum, 1500 mA typical, 2200 mA maximum",
+        "note": "Measured with 5 V across the regulator. It also shuts down when hot, which is not modelled"
+      },
       "idleAmps": {
         "value": 0.045,
         "source": "estimate",

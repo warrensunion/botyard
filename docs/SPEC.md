@@ -51,10 +51,22 @@ This is the format everything depends on.
 - **Shapes** are boxes, cylinders, spheres, or `mesh`: a list of convex pieces, each a list of points, at most 32 pieces of 64
   points. The points are inside the file, so a part never needs a second file to run. `display` can name a nicer model to draw.
 - **Mass.** A body with a mesh must give its own centre and inertia. Otherwise they come from its shapes.
+- **Gears** only join joints inside one part. A servo that turns two geared jaws is therefore one part, servo included.
 - **Friction.** Wheels and feet use `contact`. Anything that holds or carries things names a `material`, and the friction then
-  comes from the pair, in `src/core/materials.ts`.
+  comes from the pair, in `src/core/materials.ts`. If only one side names a material, the task object's own `friction` counts.
 - **Ports** have z pointing out of the part. Two ports meet face to face with their x axes lined up. `area` lets a part slide on a
   flat face.
+- **Port kinds in use.** Only equal kinds snap, so use these before you make one up, and put any new one in your results.
+
+  | Kind | For |
+  |---|---|
+  | `flat` | Standing or lying on a flat face, screwed or taped |
+  | `flat-edge` | A plate's edge, for parts that face forward |
+  | `tt-mount`, `tt-shaft` | A TT motor's body, and its shaft |
+  | `servo-mount`, `servo-horn` | A hobby servo's body, and the arm on its shaft |
+  | `tool` | The end of an arm, for a gripper or anything else it carries |
+
+- **Ground pins** are called `GND`, or `-` on a battery or a bare sensor. A part with neither can't send or receive a digital signal.
 
 ### Robot: `robot.json`
 
@@ -65,6 +77,9 @@ no positions, because they follow from the mounts.
 
 The world, the start, how much each seed moves things, and the goals. **The AI can read a task but never change one.**
 
+An object with no `mass` is fixed in place. A shape with `collide: false` is a mark, such as black tape: light sensors see its colour,
+and nothing touches it.
+
 | Goal | Passes when |
 |---|---|
 | `moved`, `stopped`, `gap`, `no-touch` | For driving robots |
@@ -74,6 +89,11 @@ The world, the start, how much each seed moves things, and the goals. **The AI c
 
 A run passes when every goal holds at the same moment. Goals measure the physics, never what the robot reports.
 
+### Example: `examples/<id>/`
+
+`robot.json`, a sketch, the same sketch compiled (`npm run build:hex`), and `example.json` with its name and task. A folder with those four
+shows up in the app by itself.
+
 ## How a part behaves
 
 A part with a `model` gets one `Device` (`src/core/device.ts`), made by the function its set registers under that name. It gets a
@@ -82,7 +102,7 @@ A part with a `model` gets one `Device` (`src/core/device.ts`), made by the func
 - add circuit elements between its pins, and read voltages after each slice
 - read and drive digital wires
 - schedule something for an exact moment
-- read its own joints and cast rays, for sensors
+- read its own joints and cast rays, for sensors. A ray says how far, at what angle, and how light the surface is
 - **push on its own joints.** This is the only way anything in botyard moves.
 
 `push` is for motors, and its size must come from a current that was solved. A part never sets a position or a speed, and never
@@ -101,20 +121,22 @@ sensor feels that force, and then through its own noise and limits.
 
 The simulation runs in a worker. `src/sim/protocol.ts` has every message. The page sends the robot, any parts the person made, the
 task, the compiled programs and a seed. The worker sends poses about 60 times a second, with the lowest and highest value of each
-probe for every 4 ms, so a brief dip always shows on a graph.
+probe for every 4 ms, so a brief dip always shows on a graph. Every wire's voltage comes with them. `Traces.wire(pin)` finds it.
 
 ## Panels
 
 Import, Shapes and AI are tabs beside the firmware. Each has a `panel.ts` that says its title and whether it's `ready`. Until it's
 ready, only `http://localhost:5173/?panels` shows it. A panel gets one thing, `bench`, defined in `src/app/panel.ts`: what's on the bench
-now, and a few ways to change it (`setRobot`, `addPart`, `edit`, `upload`, `toggle`, `restart`).
+now, and a few ways to change it: `open` a whole setup with its compiled program, `setRobot`, `addPart`, `edit`, `upload`, `setSeed`,
+`toggle` and `restart`. A panel loads when first opened and then stays loaded behind the other tabs.
 
 ## CAD
 
 - `loadKernel`, `massOf` and `meshOf` in `src/cad/kernel.ts` wrap the kernel. It loads only when someone needs it.
 - `makePart` in `src/cad/make-part.ts` turns a solid into a part file. Import and the shape editor both end there, so the rest of
   botyard never sees CAD.
-- Until a job supplies convex pieces, a part collides as one lump with its hollows filled in.
+- **Without `hulls`, `makePart` makes one lump with every hollow filled in.** A notch, hole or gear tooth only exists if you pass convex
+  pieces that leave it open.
 
 ## AI
 
@@ -146,7 +168,7 @@ list.
 | Parts | Each motor, gear and sensor on the test bench (`tests/bench.ts`) against its datasheet |
 | CAD | Shapes with known volume and inertia, a lopsided one included, and broken files |
 | AI | Recorded answers. Every tool tested with bad input as well as good |
-| Interface | The real app, clicked through, at desktop and phone widths |
+| Interface | Logic in plain tests, and the real app clicked through at desktop and phone widths. There's no fake browser installed |
 | Everything | Same seed twice gives the same bytes |
 
 Where the simulation is known to differ from reality, it goes in [STATUS.md](STATUS.md).

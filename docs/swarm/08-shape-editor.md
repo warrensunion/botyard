@@ -8,6 +8,10 @@ Milestone 5: design a gripper finger here, and use it to pick up something the s
 FreeCAD's sketch solver, is installed and untried. An empty Shapes tab shows at `/?panels`. Job 04 is putting the kernel in a browser worker.
 Until that lands, load it in your own.
 
+**Watch out:** `makePart` fills every hollow unless you pass it `hulls`, so a notched finger would act like a flat one. Split your own solids
+into convex pieces. From a sketch pulled straight up, that's cutting its outline into triangles or convex polygons. Job 04 is writing a
+general splitter, but don't wait for it.
+
 **Build**
 1. **Sketches:** lines, arcs, circles and rectangles, snapped as you draw. Constraints for length, angle, parallel, equal and touching. Show what
    can still move, and name the constraint that clashes.

@@ -8,7 +8,7 @@ const channel = z.string().describe('A probe, as "instance.name". `read_build` l
 
 export const TOOLS = {
   read_build: {
-    description: 'The task in words, the parts, how they are wired, their datasheet limits, and the probes you can read. Start here.',
+    description: 'The task in words, the parts, how they are wired, their datasheet limits, the probes you can read, and each sketch as it is now. Start here, and again if a sketch has changed.',
     input: z.strictObject({}),
   },
   list_pins: {

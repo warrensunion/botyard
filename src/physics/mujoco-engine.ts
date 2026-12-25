@@ -22,6 +22,7 @@ export class MujocoEngine implements PhysicsEngine {
   private readonly bodyIds = new Map<string, number>()
   private readonly joints = new Map<string, { qpos: number; dof: number }>()
   private readonly geomBody: Int32Array
+  private readonly geomShade: Float32Array
   private readonly robotGeoms: number[] = []
   private readonly objectGeoms = new Map<string, number[]>()
   private readonly pushed = new Set<number>()
@@ -50,13 +51,17 @@ export class MujocoEngine implements PhysicsEngine {
       this.joints.set(j, { qpos: this.model.jnt_qposadr[at], dof: this.model.jnt_dofadr[at] })
     }
     this.geomBody = Int32Array.from(this.model.geom_bodyid as Int32Array)
+    const rgba = this.model.geom_rgba as Float32Array
+    this.geomShade = Float32Array.from(this.geomBody, (_, geom) => rgba[geom * 4]!)
+    const solid = Uint8Array.from(this.model.geom_contype as Int32Array, (t) => (t ? 1 : 0))
     const names = new Map([...this.bodyIds].map(([name, at]) => [at, name]))
     const robot = new Set(robotBodies)
     this.geomBody.forEach((body, geom) => {
       const name = names.get(body)
       if (name === undefined) return
       if (robot.has(name)) this.robotGeoms.push(geom)
-      else this.objectGeoms.set(name, [...(this.objectGeoms.get(name) ?? []), geom])
+      // Marks can be seen but not touched, so they are no distance from anything.
+      else if (solid[geom]) this.objectGeoms.set(name, [...(this.objectGeoms.get(name) ?? []), geom])
     })
     this.hitGeom = new mj.IntBuffer(1)
     this.hitNormal = new mj.DoubleBuffer(3)
@@ -127,7 +132,7 @@ export class MujocoEngine implements PhysicsEngine {
     if (distance < 0 || distance > maxDistance) return null
     const geom = (this.hitGeom.GetView() as Int32Array)[0]!
     const [nx, ny, nz] = this.hitNormal.GetView() as Float64Array
-    return { distance, facing: Math.abs(nx! * along[0] + ny! * along[1] + nz! * along[2]), body: this.bodyName(geom) }
+    return { distance, facing: Math.abs(nx! * along[0] + ny! * along[1] + nz! * along[2]), body: this.bodyName(geom), shade: this.geomShade[geom]! }
   }
 
   private bodyName(geom: number): string {

@@ -7,6 +7,8 @@ export interface RayHit {
   facing: number
   /** "instance.body" for robot parts, or the task object's id, or "floor". */
   body: string
+  /** How much light the surface sends back, 0 for black to 1 for white. Worked out from its colour, so it's an estimate. */
+  shade: number
 }
 
 export interface ContactForce {

@@ -159,7 +159,8 @@ export class Winding implements Element {
 
 /**
  * Linear regulator. Holds its output at `volts` while the input is high enough, then follows the
- * input down, less the dropout. What flows out also flows in, plus a small standing current that never stops.
+ * input down, less the dropout. It gives at most `limit` amps, and the output falls if more is asked of it.
+ * What flows out also flows in, plus a small standing current that never stops.
  */
 export class Regulator implements Element {
   readonly nodes: readonly number[]
@@ -167,15 +168,17 @@ export class Regulator implements Element {
   readonly dropout: number
   readonly dropoutOhms: number
   readonly standing: number
+  readonly limit: number
   private readonly outputOhms = 0.05
-  private mode: 'off' | 'regulating' | 'dropout' = 'off'
+  private mode: 'off' | 'regulating' | 'dropout' | 'limiting' = 'off'
   amps = 0
-  constructor(input: number, output: number, ground: number, volts: number, dropout: number, dropoutOhms: number, standing: number) {
+  constructor(input: number, output: number, ground: number, volts: number, dropout: number, dropoutOhms: number, standing: number, limit = Infinity) {
     this.nodes = [input, output, ground]
     this.volts = volts
     this.dropout = dropout
     this.dropoutOhms = dropoutOhms
     this.standing = standing
+    this.limit = limit
   }
   stamp(m: Matrix): void {
     const [input, output, ground] = this.nodes as [number, number, number]
@@ -188,7 +191,8 @@ export class Regulator implements Element {
       // Current from input to output = (target − (output − ground)) / outputOhms
       m.controlled(input, output, ground, output, 1 / this.outputOhms)
       m.current(input, output, this.volts / this.outputOhms)
-    } else {
+    } else if (this.mode === 'limiting') m.current(input, output, this.limit)
+    else {
       m.conductance(input, output, 1 / this.dropoutOhms)
       m.current(output, input, this.dropout / this.dropoutOhms)
     }
@@ -197,20 +201,20 @@ export class Regulator implements Element {
     const [input, output, ground] = this.nodes as [number, number, number]
     const vin = v[input]! - v[ground]!
     const vout = v[output]! - v[ground]!
-    // The pass transistor gives whichever current is smaller, and never sinks.
-    const regulated = (this.volts - vout) / this.outputOhms
-    const limited = (vin - vout - this.dropout) / this.dropoutOhms
+    // The pass transistor gives whichever current is smallest, and never sinks.
+    const amps = {
+      regulating: (this.volts - vout) / this.outputOhms,
+      dropout: (vin - vout - this.dropout) / this.dropoutOhms,
+      limiting: this.limit,
+    }
+    const smallest = amps.regulating < amps.dropout ? 'regulating' : 'dropout'
+    const next = amps.limiting < amps[smallest] ? 'limiting' : smallest
     const before = this.mode
     if (before === 'off') {
-      if (regulated > EPS && limited > EPS) this.mode = regulated < limited ? 'regulating' : 'dropout'
-    } else {
-      const amps = before === 'regulating' ? regulated : limited
-      const other = before === 'regulating' ? limited : regulated
-      if (amps < -EPS && before === 'dropout' && vout <= this.volts) this.mode = 'off'
-      else if (amps < -EPS && before === 'regulating') this.mode = 'off'
-      else if (other < amps - EPS) this.mode = before === 'regulating' ? 'dropout' : 'regulating'
-    }
-    this.amps = this.mode === 'off' ? 0 : Math.max(0, Math.min(regulated, limited))
+      if (amps[smallest] > EPS) this.mode = next
+    } else if (amps[before] < -EPS && (before === 'regulating' || vout <= this.volts)) this.mode = 'off'
+    else if (amps[next] < amps[before] - EPS) this.mode = next
+    this.amps = this.mode === 'off' ? 0 : Math.max(0, amps[next])
     return this.mode === before
   }
 }

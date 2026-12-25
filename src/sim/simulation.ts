@@ -44,11 +44,19 @@ export interface SimulationOptions {
   wasmUrl?: string
 }
 
+/** Pins joined together, and the voltage on them. */
+export interface Wire { pins: readonly string[]; volts(): number }
+
+/** A part's ground pin is called GND, or - on a battery or a bare sensor. */
+const GROUND_PINS = ['GND', '-']
+
 interface Due { cycle: number; run: () => void }
 
 export class Simulation {
   readonly assembly: Assembly
   readonly probes: Probe[] = []
+  /** Every group of two or more pins that are wired together. */
+  readonly wires: readonly Wire[]
   readonly events: SimEvent[] = []
   readonly physics: PhysicsEngine
   readonly task: TaskFile
@@ -80,7 +88,8 @@ export class Simulation {
     this.assembly = assemble(robot, library)
     const { nets, netOf, parts } = this.assembly
 
-    const groundOf = (pin: string) => netOf.get(`${pin.slice(0, pin.indexOf('.'))}.GND`)?.id ?? -1
+    const ground = (id: string) => GROUND_PINS.map((pin) => netOf.get(`${id}.${pin}`)?.id).find((net) => net !== undefined)
+    const groundOf = (pin: string) => ground(pin.slice(0, pin.indexOf('.'))) ?? -1
     this.wiring = new Wiring(this.assembly, groundOf, (pins) => this.report('fault', 'sim', `Short circuit: ${pins.join(' and ')} are driving one wire high and low at once`))
 
     const elements: Element[] = []
@@ -98,8 +107,9 @@ export class Simulation {
     this.board = boards[0]?.device ?? null
     this.hz = this.board?.chip?.hz ?? DEFAULT_HZ
     this.cyclesPerStep = Math.round(this.hz * PHYSICS_STEP)
-    const grounds = [...parts.keys()].map((id) => netOf.get(`${id}.GND`)?.id ?? netOf.get(`${id}.-`)?.id).filter((g) => g !== undefined)
+    const grounds = [...parts.keys()].map(ground).filter((g) => g !== undefined)
     this.circuit = new Circuit(nets.length, elements, grounds)
+    this.wires = nets.filter((net) => net.pins.length > 1).map(({ id, pins, logicOnly }) => ({ pins, volts: logicOnly ? () => this.wiring.shown(id) : () => this.circuit.v[id]! }))
 
     this.task = vary(options.task, seed)
     const xml = writeModel(this.assembly, traits, { timestep: PHYSICS_STEP, start: this.task.start, objects: this.task.objects })

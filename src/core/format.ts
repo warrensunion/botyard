@@ -35,10 +35,11 @@ export type Material = z.infer<typeof Material>
 const shapeBase = {
   pos: Vec3.default([0, 0, 0]),
   quat: Quat.default([1, 0, 0, 0]),
-  color: z.string().default('#8a8f98'),
+  /** Seen by people, and by sensors that measure reflected light. */
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour like #8a8f98').default('#8a8f98'),
   /** Look only: matte plastic, metal, rubber, circuit board, clear acrylic. */
   finish: z.enum(['plastic', 'metal', 'rubber', 'pcb', 'acrylic']).default('plastic'),
-  /** False for detail that is drawn but never touches anything. */
+  /** False for detail that is drawn but never touches anything. On a task object it's a mark, such as tape, that sensors still see. */
   collide: z.boolean().default(true),
 }
 export const Shape = z.discriminatedUnion('type', [
@@ -148,6 +149,7 @@ export const PartFile = z.strictObject({
     check(`friction of ${b.id}`, b.contact?.torsional)
     check(`friction of ${b.id}`, b.contact?.rolling)
     if (b.shapes.some((s) => s.type === 'mesh') && !(b.com && b.inertia)) fail(`${b.id} has a mesh, so it needs its own com and inertia`)
+    else if (!b.com !== !b.inertia) fail(`${b.id} gives ${b.com ? 'com but no inertia' : 'inertia but no com'}. Give both, or neither`)
   }
   for (const [k, q] of Object.entries(part.model?.params ?? {})) check(k, q)
   for (const p of part.pins) check(`maxVolts of ${p.id}`, p.maxVolts)
@@ -212,7 +214,7 @@ export const TaskFile = z.strictObject({
     quat: Quat.default([1, 0, 0, 0]),
     /** Left out, the object is fixed in place. */
     mass: z.number().optional(),
-    /** Friction against the floor, and against robot parts that name no material. */
+    /** Friction against the floor, and against robot parts that name neither a material nor a contact. */
     friction: z.number().default(0.6),
     material: Material.optional(),
     /** More shapes on the same object, such as the walls of a bin. */
@@ -227,8 +229,34 @@ export const TaskFile = z.strictObject({
   }).optional(),
   timeLimit: z.number(),
   goals: z.array(Goal).min(1),
+}).superRefine((task, ctx) => {
+  const fail = (message: string) => ctx.addIssue({ code: 'custom', message: `${task.id}: ${message}` })
+  const objects = new Set(task.objects.map((o) => o.id))
+  if (objects.size !== task.objects.length) fail(`two objects are both called "${task.objects.find((o, i) => task.objects.findIndex((x) => x.id === o.id) !== i)!.id}"`)
+  if (objects.has('floor')) fail('"floor" is taken by the floor itself')
+  for (const o of task.objects) {
+    if (o.mass === undefined) continue
+    const shapes = [o.shape, ...o.more]
+    if (shapes.some((s) => s.type === 'mesh')) fail(`${o.id} has a mesh, so it can't have a mass yet. Leave the mass out to fix it in place`)
+    if (!shapes.some((s) => s.collide)) fail(`${o.id} has a mass but no shape that can touch anything, so it would fall for ever`)
+  }
+  for (const g of task.goals) for (const id of ['object' in g ? g.object : null, 'of' in g ? g.of : null]) {
+    if (id !== null && !objects.has(id)) fail(`the "${g.type}" goal names "${id}", which isn't an object here`)
+  }
+  for (const id of Object.keys(task.vary?.objects ?? {})) if (!objects.has(id)) fail(`vary names "${id}", which isn't an object here`)
 })
 export type TaskFile = z.infer<typeof TaskFile>
+
+/** What makes a folder in examples/ show up in the app. It sits beside robot.json, the sketch and the compiled sketch. */
+export const ExampleFile = z.strictObject({
+  format: z.literal('botyard.example/1'),
+  name: z.string(),
+  /** A file in tasks/, without its ending. */
+  task: Id,
+  /** Lowest comes first. */
+  order: z.number(),
+})
+export type ExampleFile = z.infer<typeof ExampleFile>
 
 /** Reads `value` out of a part's model parameters, or throws naming what is missing. */
 export function param(part: PartFile, name: string): number {

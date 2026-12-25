@@ -24,6 +24,8 @@ function Workbench({ session }: { session: Session }) {
   const state = useSyncExternalStore(session.subscribe, session.get)
   const [picked, setPicked] = useState<string | null>(null)
   const [tab, setTab] = useState('firmware')
+  /** A panel loads when first opened, then stays, so its work isn't lost by looking elsewhere. */
+  const [opened, setOpened] = useState<string[]>([])
   const pick = useCallback((instance: string | null) => setPicked(instance), [])
   const board = state.robot.parts[state.example.board]
 
@@ -63,11 +65,11 @@ function Workbench({ session }: { session: Session }) {
       <div className="right">
         {TABS.length > 0 && (
           <nav className="tabs" aria-label="Panels">
-            {[{ id: 'firmware', title: 'Firmware' }, ...TABS].map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => setTab(t.id)}>{t.title}</button>)}
+            {[{ id: 'firmware', title: 'Firmware' }, ...TABS].map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => (setTab(t.id), setOpened((ids) => (ids.includes(t.id) ? ids : [...ids, t.id])))}>{t.title}</button>)}
           </nav>
         )}
-        {TABS.map(({ id, title, Body }) => id === tab && (
-          <section key={id} className="panel" aria-label={title}>
+        {TABS.map(({ id, title, Body }) => opened.includes(id) && (
+          <section key={id} className="panel" aria-label={title} hidden={id !== tab}>
             <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} /></Suspense>
           </section>
         ))}
@@ -99,7 +101,9 @@ function Goals({ state }: { state: State }) {
     <section className="card goals" aria-label="Task">
       <h2>{example.task.ask}</h2>
       <ul>
-        {goal?.goals.map((g, i) => <li key={i} className={g.met ? 'met' : ''}><span>{g.detail}</span></li>)}
+        {goal ? goal.goals.map((g, i) => <li key={i} className={g.met ? 'met' : ''}><span>{g.detail}</span></li>)
+          // Holds the space while the robot loads, so the card doesn't jump.
+          : example.task.goals.map((_, i) => <li key={i} aria-hidden="true"><span>&nbsp;</span></li>)}
       </ul>
       {verdict && goal && (
         <p className={`verdict ${goal.outcome}`} role="status">

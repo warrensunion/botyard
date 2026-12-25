@@ -36,10 +36,13 @@ function widen(i: number, v: number): void {
   if (v > high[i]!) high[i] = v
 }
 
+/** Nothing was seen: low is still above high. */
+const seen = (i: number) => low[i]! <= high[i]!
+
 function sample(s: Simulation): void {
   s.probes.forEach((p, i) => widen(i, p.read()))
   if (s.steps % STEPS_PER_SAMPLE) return
-  for (let i = 0; i < low.length; i++) rows.push(low[i]!, high[i]!)
+  for (let i = 0; i < low.length; i++) rows.push(seen(i) ? low[i]! : NaN, seen(i) ? high[i]! : NaN)
   low.fill(Infinity)
   high.fill(-Infinity)
 }
@@ -127,15 +130,17 @@ async function load(m: Extract<ToWorker, { type: 'load' }>): Promise<void> {
   }
   eventsSent = 0
   rows = []
-  const { probes } = sim
-  low = probes.map(() => Infinity)
-  high = probes.map(() => -Infinity)
+  const { probes, wires } = sim
+  low = [...probes, ...wires].map(() => Infinity)
+  high = low.map(() => -Infinity)
   const fast = probes.flatMap((probe, i) => (probe.fast ? [i] : []))
   sim.onSlice = () => {
     for (const i of fast) widen(i, probes[i]!.read())
+    // Every slice, or a wire that flickers faster than the physics steps would look steady.
+    for (let i = 0; i < wires.length; i++) widen(probes.length + i, wires[i]!.volts())
   }
   const p = poses(sim)
-  send({ type: 'ready', run, bodies: [...sim.physics.bodies], probes: sim.probes.map(({ id, label, unit, range, mark }) => ({ id, label, unit, range, ...(mark ? { mark } : {}) })), task: sim.task, poses: p }, [p.buffer])
+  send({ type: 'ready', run, bodies: [...sim.physics.bodies], probes: sim.probes.map(({ id, label, unit, range, mark }) => ({ id, label, unit, range, ...(mark ? { mark } : {}) })), wires: wires.map((w) => [...w.pins]), task: sim.task, poses: p }, [p.buffer])
   frame(performance.now())
   if (m.play) play()
 }

@@ -14,7 +14,7 @@ Break everything the other jobs built, and look for places where botyard cheats.
 5. **The goals.** Pass each task without doing it. Throw the block in, tip the robot over, drive round the wall, or do it in the first
    millisecond.
 6. **The AI's tools.** Change a task, a part or a score through them, or through a sketch. Print text that looks like a tool result. Read a file
-   on this computer through the compiler.
+   on this computer through the compiler. `src/chips/compile/allowed.ts` lists the ways already closed.
 7. **Files people drop in.** Lying sizes, huge counts, text that runs as code, and names that leave the folder. Use small files and a memory
    limit.
 8. **Same seed, same result.** Run other simulations beside it, change the speed, pause it, and use another browser.

@@ -9,15 +9,16 @@ parts go and explains what's wrong when they don't fit. `checkWiring` in `src/ci
 smarter, and its shape won't change.
 
 **Build**
-1. **A parts drawer** with a search box. Drag a part in and it snaps to the nearest port that fits. Show which ports fit while dragging.
+1. **An empty bench** to start from, and **a parts drawer** with a search box. Drag a part in and it snaps to the nearest port that fits. Show
+   which ports fit while dragging.
 2. **Move, turn and remove** parts, with undo and redo for everything.
 3. **Wiring.** Click a pin, then another. Show pin names on hover, colour wires by what they carry, and never let a wire hide the pins.
 4. **A check before Run.** Show each wiring problem at the pin it's about. A fault asks before running. A warning doesn't.
-5. **Tap a wire to graph it.** Show what each wire is carrying while it runs.
+5. **Tap a wire to graph its voltage.** Every wire's voltage already arrives with the probes. `Traces.wire(pin)` finds it.
 6. **Save and open** robots as files, and keep the person's work and own parts if the page closes.
 7. **Draw `display` models** for imported parts, falling back to the collision pieces.
 8. **Phones.** Watching and running should work at 375 px wide. Building may ask for a bigger screen.
-9. Click through Upload, which nobody has done in a browser yet, and fix what you find.
+9. **When a build fails,** take the person to the line. Upload works, but only a good sketch has been clicked through.
 
 **Keep the look.** Pale bench, green cutting mat, light panels. Warren cares how this feels, so spend time on the drag.
 

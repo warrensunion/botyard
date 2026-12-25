@@ -97,6 +97,23 @@ describe('circuit solver against hand calculations', () => {
     expect(c.unsettled).toBe(0)
   })
 
+  it('gives no more than its limit, however hard it is loaded, and recovers', () => {
+    const load = new Resistor(2, 0, 100)
+    const reg = new Regulator(1, 2, 0, 5, 1, 0.2, 0.005, 1.5)
+    const c = new Circuit(3, [new Source(1, 0, 9, 0.1), new Capacitor(2, 0, 47e-6), reg, load], [0])
+    const settle = () => { for (let i = 0; i < 200; i++) c.advance(1e-4) }
+    settle()
+    expect(c.v[2]).toBeCloseTo(5, 2)
+    load.ohms = 2
+    settle()
+    expect(c.v[2]).toBeCloseTo(3, 3)
+    expect(reg.amps).toBeCloseTo(1.5, 6)
+    load.ohms = 100
+    settle()
+    expect(c.v[2]).toBeCloseTo(5, 2)
+    expect(c.unsettled).toBe(0)
+  })
+
   it('keeps two unconnected circuits apart', () => {
     const c = new Circuit(4, [new Source(1, 0, 6, 1), new Resistor(1, 0, 5), new Source(3, 2, 9, 1), new Resistor(3, 2, 8)], [0, 2])
     c.advance(1e-3)
@@ -110,7 +127,7 @@ describe('regulator at the edge of conducting', () => {
     // Input behind a sagging battery, output held up by its capacitor, as when motors switch.
     for (let start = 3; start <= 9; start += 0.01) {
       const battery = new Source(1, 0, start, 1.25)
-      const circuit = new Circuit(3, [battery, new Capacitor(1, 0, 47e-6, start - 0.4), new Capacitor(2, 0, 47e-6, 3.9), new Regulator(1, 2, 0, 5, 0.93, 0.17, 0.006), new Resistor(2, 0, 111)], [0])
+      const circuit = new Circuit(3, [battery, new Capacitor(1, 0, 47e-6, start - 0.4), new Capacitor(2, 0, 47e-6, 3.9), new Regulator(1, 2, 0, 5, 0.93, 0.17, 0.006, 1.5), new Resistor(2, 0, start < 6 ? 111 : 2.5)], [0])
       for (let i = 0; i < 200; i++) {
         battery.volts = start + (i % 20 < 10 ? 0 : -0.8)
         circuit.advance(1e-5 * (1 + (i % 7)))

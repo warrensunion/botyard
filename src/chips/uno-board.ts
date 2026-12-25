@@ -7,7 +7,7 @@ import { UnoChip } from './uno-chip.ts'
 export const unoBoard: DeviceFactory = (ctx, program) => {
   const chip = new UnoChip(program ?? new Uint8Array(0))
   const [vin, rail, gnd] = [ctx.node('VIN'), ctx.node('5V'), ctx.node('GND')]
-  ctx.add(new Regulator(vin, rail, gnd, ctx.param('regulatorVolts'), ctx.param('regulatorDropout'), ctx.param('regulatorDropoutOhms'), ctx.param('regulatorStandingAmps')))
+  ctx.add(new Regulator(vin, rail, gnd, ctx.param('regulatorVolts'), ctx.param('regulatorDropout'), ctx.param('regulatorDropoutOhms'), ctx.param('regulatorStandingAmps'), ctx.param('regulatorLimitAmps')))
   ctx.add(new Capacitor(vin, gnd, ctx.param('bulkFarads')))
   ctx.add(new Capacitor(rail, gnd, ctx.param('bulkFarads')))
   ctx.add(new Resistor(rail, gnd, ctx.param('regulatorVolts') / ctx.param('idleAmps')))
