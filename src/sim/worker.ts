@@ -1,7 +1,7 @@
 // Runs the simulation off the page's thread, paced to the clock.
 // If this computer can't keep up, simulated time slows down. Steps are never skipped.
 import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url'
-import { LIBRARY } from '../parts/library.ts'
+import { libraryWith } from '../parts/library.ts'
 import type { FromWorker, ToWorker } from './protocol.ts'
 import { SAMPLE_SECONDS } from './protocol.ts'
 import { PHYSICS_STEP, Simulation } from './simulation.ts'
@@ -117,7 +117,7 @@ async function load(m: Extract<ToWorker, { type: 'load' }>): Promise<void> {
   sim?.dispose()
   sim = null
   try {
-    const next = await Simulation.create({ robot: m.robot, task: m.task, library: LIBRARY, programs: m.programs, seed: m.seed, wasmUrl })
+    const next = await Simulation.create({ robot: m.robot, task: m.task, library: libraryWith(m.custom), programs: m.programs, seed: m.seed, wasmUrl })
     // A newer load may have arrived while this one was starting.
     if (run !== m.run) return next.dispose()
     sim = next

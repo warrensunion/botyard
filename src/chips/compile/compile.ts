@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findPrototypes } from './prototypes.ts'
 
@@ -18,12 +18,22 @@ export type CompileResult =
   | { ok: true; hex: string; flashBytes: number; ramBytes: number }
   | { ok: false; diagnostics: Diagnostic[]; output: string }
 
-const TOOLS = fileURLToPath(new URL('../../../.tools/', import.meta.url))
+/** The nearest .tools folder, so a git worktree inside this repo uses the main checkout's. */
+function findTools(from: string): string {
+  const here = join(from, '.tools')
+  return existsSync(join(here, 'avr', 'uno-core.a')) || dirname(from) === from ? here : findTools(dirname(from))
+}
+const TOOLS = findTools(fileURLToPath(new URL('.', import.meta.url)))
 const SKETCH = 'sketch.ino'
 const STEP_TIMEOUT_MS = 60_000
 const FLASH_LIMIT = 32_256
 const RAM_LIMIT = 2_048
 const DEFINES = ['-mmcu=atmega328p', '-DF_CPU=16000000L', '-DARDUINO=10607', '-DARDUINO_AVR_UNO', '-DARDUINO_ARCH_AVR']
+
+/** Arduino libraries a sketch can include, with the files that go with them. `npm run setup:arduino` installs them. */
+const LIBRARIES: Record<string, { folder: string; sources: string[] }> = {
+  Servo: { folder: join(TOOLS, 'arduino-user', 'libraries', 'Servo', 'src'), sources: [join('avr', 'Servo.cpp')] },
+}
 
 export const toolchainReady = (): boolean => existsSync(join(TOOLS, 'avr', 'uno-core.a'))
 
@@ -81,9 +91,14 @@ async function build(source: string): Promise<CompileResult> {
   try {
     const cpp = ['#include <Arduino.h>', ...findPrototypes(source), `#line 1 "${SKETCH}"`, source, ''].join('\n')
     await writeFile(join(dir, 'sketch.cpp'), cpp)
-    const compiled = await run(p.tool('avr-g++'), ['-c', '-g', '-Os', '-w', '-std=gnu++11', '-fpermissive', '-fno-exceptions', '-ffunction-sections', '-fdata-sections', '-fno-threadsafe-statics', '-Wno-error=narrowing', '-flto', ...DEFINES, `-I${p.core}`, `-I${p.variant}`, 'sketch.cpp', '-o', 'sketch.o'], dir)
-    if (compiled.code) return failure(compiled.output)
-    const linked = await run(p.tool('avr-gcc'), ['-w', '-Os', '-g', '-flto', '-fuse-linker-plugin', '-Wl,--gc-sections', '-mmcu=atmega328p', '-o', 'sketch.elf', 'sketch.o', p.archive, '-lm'], dir)
+    const used = Object.entries(LIBRARIES).filter(([name]) => new RegExp(`^\\s*#\\s*include\\s*[<"]${name}\\.h[>"]`, 'm').test(source)).map(([, library]) => library)
+    const includes = [p.core, p.variant, ...used.map((l) => l.folder)].map((folder) => `-I${folder}`)
+    const jobs = [['sketch.cpp', 'sketch.o'], ...used.flatMap((l) => l.sources.map((file) => join(l.folder, file))).map((file, i) => [file, `library${i}.o`])] as [string, string][]
+    const compiled = await Promise.all(jobs.map(([from, to]) =>
+      run(p.tool('avr-g++'), ['-c', '-g', '-Os', '-w', '-std=gnu++11', '-fpermissive', '-fno-exceptions', '-ffunction-sections', '-fdata-sections', '-fno-threadsafe-statics', '-Wno-error=narrowing', '-flto', ...DEFINES, ...includes, from, '-o', to], dir)))
+    const broken = compiled.find((c) => c.code)
+    if (broken) return failure(broken.output)
+    const linked = await run(p.tool('avr-gcc'), ['-w', '-Os', '-g', '-flto', '-fuse-linker-plugin', '-Wl,--gc-sections', '-mmcu=atmega328p', '-o', 'sketch.elf', ...jobs.map(([, to]) => to), p.archive, '-lm'], dir)
     if (linked.code) return failure(linked.output)
     const [copied, sized] = await Promise.all([
       run(p.tool('avr-objcopy'), ['-O', 'ihex', '-R', '.eeprom', 'sketch.elf', 'sketch.hex'], dir),

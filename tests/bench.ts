@@ -1,5 +1,6 @@
 // A test bench: a heavy block that parts are clamped to, a lab supply, and a flywheel to load a shaft.
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import { toolchainReady } from '../src/chips/compile/compile.ts'
 import { parseHex } from '../src/chips/hex.ts'
 import { PartFile, RobotFile, TaskFile } from '../src/core/format.ts'
 import { LIBRARY } from '../src/parts/library.ts'
@@ -60,7 +61,7 @@ export function rig({ parts, mounts, wires, firmware, extra = [], task = emptyRo
 
 export const program = (path: string) => parseHex(readFileSync(path, 'utf8'))
 export const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'))
-export const haveToolchain = existsSync('.tools/avr/uno-core.a')
+export const haveToolchain = toolchainReady()
 
 const wallStopper = RobotFile.parse(readJson('examples/wall-stopper/robot.json'))
 const wallTask = TaskFile.parse(readJson('tasks/stop-before-wall.json'))

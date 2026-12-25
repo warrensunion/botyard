@@ -1,7 +1,7 @@
 import loadMujoco from '@mujoco/mujoco'
 import type { MainModule, MjData, MjModel, IntBuffer, DoubleBuffer } from '@mujoco/mujoco'
 import type { Vec3 } from '../core/format.ts'
-import type { PhysicsEngine, RayHit } from '../core/physics.ts'
+import type { ContactForce, PhysicsEngine, RayHit } from '../core/physics.ts'
 
 let engine: Promise<MainModule> | null = null
 
@@ -27,6 +27,8 @@ export class MujocoEngine implements PhysicsEngine {
   private readonly pushed = new Set<number>()
   private readonly hitGeom: IntBuffer
   private readonly hitNormal: DoubleBuffer
+  /** For six-number results: a force and torque, or a turning speed and speed. */
+  private readonly six: DoubleBuffer
   private steps = 0
   private views!: { qpos: Float64Array; qvel: Float64Array; force: Float64Array; xpos: Float64Array; xquat: Float64Array; xmat: Float64Array }
 
@@ -58,6 +60,7 @@ export class MujocoEngine implements PhysicsEngine {
     })
     this.hitGeom = new mj.IntBuffer(1)
     this.hitNormal = new mj.DoubleBuffer(3)
+    this.six = new mj.DoubleBuffer(6)
     mj.mj_forward(this.model, this.data)
   }
 
@@ -147,6 +150,28 @@ export class MujocoEngine implements PhysicsEngine {
     return [...out]
   }
 
+  contacts(body: string): ContactForce[] {
+    const out: ContactForce[] = []
+    const contacts = this.data.contact
+    for (let i = 0; i < contacts.size(); i++) {
+      const c = contacts.get(i)!
+      const [a, b] = [this.bodyName(c.geom1), this.bodyName(c.geom2)]
+      if (a === body || b === body) {
+        this.mj.mj_contactForce(this.model, this.data, i, this.six)
+        const f = this.six.GetView() as Float64Array
+        const frame = c.frame as unknown as ArrayLike<number>
+        // MuJoCo gives the force on the second shape, along the contact's own axes (rows of `frame`).
+        const sign = b === body ? 1 : -1
+        const along = (k: number) => sign * (f[0]! * frame[k]! + f[1]! * frame[3 + k]! + f[2]! * frame[6 + k]!)
+        const pos = c.pos as unknown as ArrayLike<number>
+        out.push({ other: b === body ? a : b, force: [along(0), along(1), along(2)], pos: [pos[0]!, pos[1]!, pos[2]!] })
+      }
+      c.delete()
+    }
+    contacts.delete()
+    return out
+  }
+
   gap(object: string, cap: number): number {
     let best = cap
     for (const o of this.objectGeoms.get(object) ?? []) for (const g of this.robotGeoms) {
@@ -155,9 +180,12 @@ export class MujocoEngine implements PhysicsEngine {
     return best
   }
 
-  rootSpeed(): number {
-    const { qvel } = this.live
-    return Math.hypot(qvel[0]!, qvel[1]!, qvel[2]!)
+  speed(body: string): number {
+    const b = this.bodyIds.get(body)
+    if (b === undefined) throw new Error(`No body called "${body}"`)
+    this.mj.mj_objectVelocity(this.model, this.data, this.mj.mjtObj.mjOBJ_XBODY.value, b, this.six, 0)
+    const v = this.six.GetView() as Float64Array
+    return Math.hypot(v[3]!, v[4]!, v[5]!)
   }
 
   warnings(): string[] {
@@ -176,6 +204,7 @@ export class MujocoEngine implements PhysicsEngine {
   dispose(): void {
     this.hitGeom.delete()
     this.hitNormal.delete()
+    this.six.delete()
     this.data.delete()
     this.model.delete()
   }

@@ -2,9 +2,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { assemble } from '../../core/assembly.ts'
+import { assemble, type PartLibrary } from '../../core/assembly.ts'
 import type { RobotFile, TaskFile } from '../../core/format.ts'
-import { LIBRARY } from '../../parts/library.ts'
 import { cuttingMat } from './mat.ts'
 import { solid } from './solids.ts'
 import { drawWires } from './wires.ts'
@@ -78,28 +77,24 @@ export class StageScene {
   }
 
   /** Builds the robot and the task's objects. `bodies` is the order poses arrive in. */
-  load(robot: RobotFile, task: TaskFile, bodies: string[], poses: Float32Array): void {
+  load(robot: RobotFile, library: PartLibrary, task: TaskFile, bodies: string[], poses: Float32Array): void {
     this.scene.remove(this.world)
     this.world.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose())
     this.world = new THREE.Group()
     this.scene.add(this.world)
     this.select(null)
 
-    const assembly = assemble(robot, LIBRARY)
+    const assembly = assemble(robot, library)
     const byName = new Map<string, THREE.Object3D>()
     for (const b of assembly.bodies) {
       const group = new THREE.Group()
       group.userData.instance = b.instance
-      for (const s of b.body.shapes) {
-        const mesh = solid(s)
-        if (mesh) group.add(mesh)
-      }
+      for (const s of b.body.shapes) group.add(...solid(s))
       byName.set(b.name, group)
     }
     for (const o of task.objects) {
       const group = new THREE.Group()
-      const mesh = solid(o.shape)
-      if (mesh) group.add(mesh)
+      for (const s of [o.shape, ...o.more]) group.add(...solid(s))
       byName.set(o.id, group)
     }
     for (const group of byName.values()) this.world.add(group)

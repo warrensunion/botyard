@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Editor } from './Editor.tsx'
 import { EXAMPLES } from './examples.ts'
+import { PANELS } from './panels.ts'
 import { PartCard } from './PartCard.tsx'
 import { Scope } from './Scope.tsx'
 import { Session, type State } from './session.ts'
 import { Stage } from './Stage.tsx'
 
 const RATES = [0.1, 0.25, 1]
+const TABS = PANELS.map((p) => ({ ...p, Body: lazy(p.load) }))
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -21,6 +23,7 @@ export function App() {
 function Workbench({ session }: { session: Session }) {
   const state = useSyncExternalStore(session.subscribe, session.get)
   const [picked, setPicked] = useState<string | null>(null)
+  const [tab, setTab] = useState('firmware')
   const pick = useCallback((instance: string | null) => setPicked(instance), [])
   const board = state.robot.parts[state.example.board]
 
@@ -51,26 +54,38 @@ function Workbench({ session }: { session: Session }) {
             </nav>
           </div>
           <Goals state={state} />
-          {picked && state.robot.parts[picked] && <PartCard robot={state.robot} instance={picked} onSwap={(part) => session.swap(picked, part)} onClose={() => setPicked(null)} />}
+          {picked && state.robot.parts[picked] && <PartCard robot={state.robot} library={state.library} instance={picked} onSwap={(part) => session.swap(picked, part)} onClose={() => setPicked(null)} />}
           <Events state={state} />
         </div>
         <Transport session={session} state={state} />
         <Scope session={session} state={state} />
       </main>
-      <section className="right" aria-label="Firmware">
-        <header className="code-head">
-          <div>
-            <h2>{state.robot.firmware[state.example.board]}</h2>
-            <p>runs on the {board?.label ?? 'Arduino Uno'}</p>
-          </div>
-          <button type="button" className={state.sketch !== state.uploaded ? 'primary' : ''} disabled={state.build.state === 'building'} onClick={() => void session.upload()} title="Compile, put it on the chip and run (Ctrl+Enter)">
-            {state.build.state === 'building' ? 'Compiling…' : 'Upload'}
-          </button>
-        </header>
-        <Editor text={state.sketch} diagnostics={state.build.state === 'failed' ? state.build.diagnostics : NONE} onChange={(text) => session.edit(text)} onUpload={() => void session.upload()} />
-        <BuildLine state={state} />
-        <Serial session={session} text={state.serial} />
-      </section>
+      <div className="right">
+        {TABS.length > 0 && (
+          <nav className="tabs" aria-label="Panels">
+            {[{ id: 'firmware', title: 'Firmware' }, ...TABS].map((t) => <button key={t.id} type="button" aria-pressed={t.id === tab} onClick={() => setTab(t.id)}>{t.title}</button>)}
+          </nav>
+        )}
+        {TABS.map(({ id, title, Body }) => id === tab && (
+          <section key={id} className="panel" aria-label={title}>
+            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} /></Suspense>
+          </section>
+        ))}
+        <section className="firmware" aria-label="Firmware" hidden={tab !== 'firmware'}>
+          <header className="code-head">
+            <div>
+              <h2>{state.robot.firmware[state.example.board]}</h2>
+              <p>runs on the {board?.label ?? 'Arduino Uno'}</p>
+            </div>
+            <button type="button" className={state.sketch !== state.uploaded ? 'primary' : ''} disabled={state.build.state === 'building'} onClick={() => void session.upload()} title="Compile, put it on the chip and run (Ctrl+Enter)">
+              {state.build.state === 'building' ? 'Compiling…' : 'Upload'}
+            </button>
+          </header>
+          <Editor text={state.sketch} diagnostics={state.build.state === 'failed' ? state.build.diagnostics : NONE} onChange={(text) => session.edit(text)} onUpload={() => void session.upload()} />
+          <BuildLine state={state} />
+          <Serial session={session} text={state.serial} />
+        </section>
+      </div>
     </div>
   )
 }

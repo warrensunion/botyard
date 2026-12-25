@@ -11,7 +11,7 @@ import type { Device, DeviceContext, JointTraits, Probe, Severity } from '../cor
 import { param, type RobotFile, type TaskFile, type Vec3 } from '../core/format.ts'
 import type { PhysicsEngine } from '../core/physics.ts'
 import { Random } from '../core/random.ts'
-import { MODELS } from '../parts/models/index.ts'
+import { MODELS } from '../parts/library.ts'
 import { MujocoEngine, loadEngine } from '../physics/mujoco-engine.ts'
 import { writeModel } from '../physics/mjcf.ts'
 import { GoalTracker, type GoalReport } from './goals.ts'
@@ -87,7 +87,7 @@ export class Simulation {
     const traits = new Map<string, JointTraits>()
     for (const [id, part] of parts) {
       if (!part.model) continue
-      const make = MODELS[part.model.type]
+      const make = MODELS.get(part.model.type)
       if (!make) throw new Error(`${part.id}: nothing here knows how to run a "${part.model.type}"`)
       const device = make(this.contextFor(id, elements), programs[id] ?? null)
       this.devices.push({ id, device })

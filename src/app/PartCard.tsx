@@ -1,14 +1,14 @@
+import type { PartLibrary } from '../core/assembly.ts'
 import type { Quantity, RobotFile } from '../core/format.ts'
-import { LIBRARY } from '../parts/library.ts'
 
 const words = (name: string) => name.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 
 /** Swaps that keep the same pins and mount. */
 const BATTERIES = ['battery-2s-18650', 'battery-4xaa', 'battery-4xaa-used']
 
-export function PartCard({ robot, instance, onSwap, onClose }: { robot: RobotFile; instance: string; onSwap: (part: string) => void; onClose: () => void }) {
+export function PartCard({ robot, library, instance, onSwap, onClose }: { robot: RobotFile; library: PartLibrary; instance: string; onSwap: (part: string) => void; onClose: () => void }) {
   const entry = robot.parts[instance]
-  const part = entry && LIBRARY.get(entry.part)
+  const part = entry && library.get(entry.part)
   if (!part) return null
   const mass = part.bodies.reduce((sum, b) => sum + b.mass.value, 0)
   const rows: [string, Quantity][] = Object.entries(part.model?.params ?? {})
@@ -24,7 +24,7 @@ export function PartCard({ robot, instance, onSwap, onClose }: { robot: RobotFil
         <label className="swap">
           Fit another battery
           <select value={part.id} onChange={(e) => onSwap(e.target.value)}>
-            {BATTERIES.map((id) => <option key={id} value={id}>{LIBRARY.get(id)!.name}</option>)}
+            {BATTERIES.map((id) => <option key={id} value={id}>{library.get(id)!.name}</option>)}
           </select>
         </label>
       )}

@@ -1,11 +1,14 @@
 // Everything the page knows about the current run. Owns the simulation worker.
 import type { Diagnostic } from '../chips/compile/compile.ts'
 import { parseHex } from '../chips/hex.ts'
-import type { RobotFile, TaskFile } from '../core/format.ts'
+import type { PartLibrary } from '../core/assembly.ts'
+import type { PartFile, RobotFile, TaskFile } from '../core/format.ts'
+import { LIBRARY, libraryWith } from '../parts/library.ts'
 import type { GoalReport } from '../sim/goals.ts'
 import type { FromWorker, ToWorker } from '../sim/protocol.ts'
 import type { SimEvent } from '../sim/simulation.ts'
 import { EXAMPLES, type Example } from './examples.ts'
+import type { BenchApi } from './panel.ts'
 import { Traces } from './traces.ts'
 
 export type Build =
@@ -17,6 +20,10 @@ export type Build =
 export interface State {
   example: Example
   robot: RobotFile
+  /** Parts the person made or imported. */
+  custom: PartFile[]
+  /** Shipped parts and theirs. */
+  library: PartLibrary
   seed: number
   rate: number
   sketch: string
@@ -34,18 +41,18 @@ export interface State {
   traces: Traces
 }
 
-export interface Loaded { robot: RobotFile; task: TaskFile; bodies: string[]; poses: Float32Array }
+export interface Loaded { robot: RobotFile; library: PartLibrary; task: TaskFile; bodies: string[]; poses: Float32Array }
 
 const SERIAL_KEEP = 20_000
 /** How often numbers on the page change. The 3D view and graphs update every frame regardless. */
 const TEXT_MS = 100
 
 const starting = (example: Example): State => ({
-  example, robot: example.robot, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
+  example, robot: example.robot, custom: [], library: LIBRARY, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
   phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '', traces: new Traces([]),
 })
 
-export class Session {
+export class Session implements BenchApi {
   state: State
   onLoaded: ((loaded: Loaded) => void) | null = null
   onPoses: ((poses: Float32Array, traces: Traces) => void) | null = null
@@ -89,8 +96,8 @@ export class Session {
   private load(play: boolean): void {
     this.waiting = {}
     this.set({ phase: 'loading', error: null, playing: false, time: 0, speed: null, events: [], serial: '' })
-    const { robot, seed, example } = this.state
-    this.send({ type: 'load', run: ++this.run, robot, task: example.task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
+    const { robot, custom, seed, example } = this.state
+    this.send({ type: 'load', run: ++this.run, robot, custom, task: example.task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
   }
 
   /** Lets the 3D view catch up if it was created after the robot loaded. */
@@ -102,7 +109,7 @@ export class Session {
     if (m.run !== this.run) return
     if (m.type === 'failed') return this.set({ phase: 'failed', playing: false, error: m.message })
     if (m.type === 'ready') {
-      this.loaded = { robot: this.state.robot, task: m.task, bodies: m.bodies, poses: m.poses }
+      this.loaded = { robot: this.state.robot, library: this.state.library, task: m.task, bodies: m.bodies, poses: m.poses }
       this.set({ phase: 'ready', traces: new Traces(m.probes) })
       this.onLoaded?.(this.loaded)
       for (const draw of this.drawHooks) draw()
@@ -149,6 +156,18 @@ export class Session {
     this.send({ type: 'rate', rate })
   }
 
+  setRobot(robot: RobotFile): void {
+    this.set({ robot })
+    this.load(false)
+  }
+
+  addPart(part: PartFile): void {
+    const custom = [...this.state.custom.filter((p) => p.id !== part.id), part]
+    this.set({ custom, library: libraryWith(custom) })
+    // A part already on the robot has just changed shape.
+    if (Object.values(this.state.robot.parts).some((p) => p.part === part.id)) this.load(false)
+  }
+
   /** Swaps one part for another with the same connections. */
   swap(instance: string, part: string): void {
     const { robot, playing } = this.state
@@ -163,7 +182,8 @@ export class Session {
     url.searchParams.set('example', id)
     history.replaceState(null, '', url)
     this.hex = example.hex
-    this.set({ ...starting(example), rate: this.state.rate, traces: this.state.traces })
+    const { rate, traces, custom, library } = this.state
+    this.set({ ...starting(example), rate, traces, custom, library })
     this.load(false)
   }
 

@@ -9,6 +9,15 @@ export interface RayHit {
   body: string
 }
 
+export interface ContactForce {
+  /** What it is touching: "instance.body", a task object's id, or "floor". */
+  other: string
+  /** Newtons on the body that was asked about, in world axes. */
+  force: Vec3
+  /** Where, in world axes. */
+  pos: Vec3
+}
+
 export interface PhysicsEngine {
   readonly timestep: number
   /** Seconds since the start. */
@@ -29,10 +38,12 @@ export interface PhysicsEngine {
   ray(fromBody: string, origin: Vec3, direction: Vec3, maxDistance: number): RayHit | null
   /** Names of bodies in contact with `body` right now. */
   touching(body: string): string[]
+  /** Every contact on a body right now, with its force. For tests, goals and what the AI is told, never for robot code. */
+  contacts(body: string): ContactForce[]
   /** Smallest gap between any part of the robot and an object, or `cap` if further. */
   gap(object: string, cap: number): number
-  /** Speed of the robot's root body, metres per second. */
-  rootSpeed(): number
+  /** Speed of a body's own centre, metres per second. */
+  speed(body: string): number
   warnings(): string[]
   dispose(): void
 }

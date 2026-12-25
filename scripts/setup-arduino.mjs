@@ -58,6 +58,11 @@ if (!existsSync(installed)) {
   run('core', 'install', AVR_CORE)
 }
 
+// Libraries the compiler knows how to include. See LIBRARIES in src/chips/compile/compile.ts.
+for (const [name, version] of [['Servo', '1.3.0']]) {
+  if (!existsSync(join(tools, 'arduino-user', 'libraries', name))) run('lib', 'install', `${name}@${version}`)
+}
+
 // Build an empty sketch once, to get the compiled Arduino core that every sketch links against.
 // The app then calls avr-gcc directly, which gives the same bytes in a tenth of the time.
 const core = join(tools, 'avr', 'uno-core.a')

@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "setup:arduino": "node scripts/setup-arduino.mjs",
-    "build:hex": "node scripts/build-hex.ts"
+    "build:hex": "node scripts/build-hex.ts",
+    "heavy": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/heavy.ps1",
+    "speed": "node scripts/speed.ts"
   },
   "dependencies": {
     "@codemirror/lang-cpp": "^6.0.3",
@@ -21,9 +23,13 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/martian-mono": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
+    "@modelcontextprotocol/server": "2.6.0",
     "@mujoco/mujoco": "4.2.0",
+    "@salusoft89/planegcs": "1.3.0",
     "avr8js": "0.21.1",
     "codemirror": "^6.0.2",
+    "manifold-3d": "4.0.0",
+    "occt-wasm": "5.28.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",

@@ -26,6 +26,11 @@ export const Source = z.strictObject({
   accessed: z.string().optional(),
   note: z.string().optional(),
 })
+export type Source = z.infer<typeof Source>
+
+/** What a surface is made of. Friction between two of these, and their densities, are in materials.ts. */
+export const Material = z.enum(['pla', 'rubber', 'wood', 'acrylic', 'aluminium', 'steel'])
+export type Material = z.infer<typeof Material>
 
 const shapeBase = {
   pos: Vec3.default([0, 0, 0]),
@@ -42,8 +47,17 @@ export const Shape = z.discriminatedUnion('type', [
   /** Axis along local z. `length` is the full length. */
   z.strictObject({ type: z.literal('cylinder'), radius: z.number(), length: z.number(), ...shapeBase }),
   z.strictObject({ type: z.literal('sphere'), radius: z.number(), ...shapeBase }),
-  /** Convex pieces made by the CAD lane, plus one display mesh. Paths are relative to the part file. */
-  z.strictObject({ type: z.literal('mesh'), file: z.string(), hulls: z.array(z.string()).default([]), ...shapeBase }),
+  /**
+   * Any other shape, as convex pieces. Each piece is a list of points, and what touches things is their convex hull,
+   * so a hole only exists if the pieces leave one. The points are in the file itself, so a part needs nothing else to run.
+   */
+  z.strictObject({
+    type: z.literal('mesh'),
+    hulls: z.array(z.array(Vec3).min(4).max(64)).min(1).max(32),
+    /** A GLB to draw instead of the hulls, in metres: a path beside the part file, or a data: URL. */
+    display: z.string().optional(),
+    ...shapeBase,
+  }),
 ])
 export type Shape = z.infer<typeof Shape>
 
@@ -57,10 +71,14 @@ export const Contact = z.strictObject({
 export const Body = z.strictObject({
   id: Id,
   mass: Quantity,
-  /** Centre of mass and diagonal inertia. Left out, both come from the shapes at uniform density. */
+  /** Centre of mass and inertia about it. Left out, both come from the shapes at uniform density. Meshes must give both. */
   com: Vec3.optional(),
-  inertia: Vec3.optional(),
+  /** [xx, yy, zz] or [xx, yy, zz, xy, xz, yz] along the body's axes. Off-diagonals are tensor entries, so xy is -∫xy dm. */
+  inertia: z.union([Vec3, z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])]).optional(),
+  /** For wheels and feet: friction against the floor. */
   contact: Contact.optional(),
+  /** For anything that touches objects: friction then comes from the pair of materials. */
+  material: Material.optional(),
   shapes: z.array(Shape),
 })
 
@@ -73,6 +91,9 @@ export const Joint = z.strictObject({
   axis: Vec3.default([0, 0, 1]),
   range: z.tuple([z.number(), z.number()]).optional(),
 })
+
+/** Gears inside a part: `joint` always sits at ratio × `follows` + offset. A negative ratio turns the other way. */
+export const Gear = z.strictObject({ joint: Id, follows: Id, ratio: z.number(), offset: z.number().default(0) })
 
 /** A place where parts attach. Local z points out of the part; two ports meet face to face. */
 export const Port = z.strictObject({
@@ -105,6 +126,7 @@ export const PartFile = z.strictObject({
   sources: z.record(z.string(), Source),
   bodies: z.array(Body).min(1),
   joints: z.array(Joint).default([]),
+  gears: z.array(Gear).default([]),
   ports: z.array(Port).default([]),
   pins: z.array(Pin).default([]),
   /** Pins tied together inside the part, for example several GND holes. */
@@ -125,10 +147,13 @@ export const PartFile = z.strictObject({
     check(`friction of ${b.id}`, b.contact?.sliding)
     check(`friction of ${b.id}`, b.contact?.torsional)
     check(`friction of ${b.id}`, b.contact?.rolling)
+    if (b.shapes.some((s) => s.type === 'mesh') && !(b.com && b.inertia)) fail(`${b.id} has a mesh, so it needs its own com and inertia`)
   }
   for (const [k, q] of Object.entries(part.model?.params ?? {})) check(k, q)
   for (const p of part.pins) check(`maxVolts of ${p.id}`, p.maxVolts)
   for (const j of part.joints) for (const b of [j.parent, j.child]) if (!bodies.has(b)) fail(`joint ${j.id} names unknown body "${b}"`)
+  const joints = new Set(part.joints.map((j) => j.id))
+  for (const g of part.gears) for (const j of [g.joint, g.follows]) if (!joints.has(j)) fail(`a gear names unknown joint "${j}"`)
   for (const p of part.ports) if (!bodies.has(p.body)) fail(`port ${p.id} names unknown body "${p.body}"`)
   const pins = new Set(part.pins.map((p) => p.id))
   if (pins.size !== part.pins.length) fail('two pins share an id')
@@ -163,6 +188,14 @@ export const Goal = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('stopped'), below: z.number(), for: z.number() }),
   z.strictObject({ type: z.literal('moved'), atLeast: z.number() }),
   z.strictObject({ type: z.literal('no-touch'), object: z.string() }),
+  /** The object rose this far above where it started and stayed there this long, at least once. */
+  z.strictObject({ type: z.literal('lifted'), object: z.string(), atLeast: z.number(), for: z.number() }),
+  /** The object's centre is inside a box fixed to another object, such as a bin. */
+  z.strictObject({ type: z.literal('inside'), object: z.string(), of: z.string(), min: Vec3, max: Vec3 }),
+  /** The object has been slower than this for this long. */
+  z.strictObject({ type: z.literal('resting'), object: z.string(), below: z.number(), for: z.number() }),
+  /** No part of the robot is touching the object. */
+  z.strictObject({ type: z.literal('released'), object: z.string() }),
 ])
 export type Goal = z.infer<typeof Goal>
 
@@ -179,7 +212,11 @@ export const TaskFile = z.strictObject({
     quat: Quat.default([1, 0, 0, 0]),
     /** Left out, the object is fixed in place. */
     mass: z.number().optional(),
+    /** Friction against the floor, and against robot parts that name no material. */
     friction: z.number().default(0.6),
+    material: Material.optional(),
+    /** More shapes on the same object, such as the walls of a bin. */
+    more: z.array(Shape).default([]),
   })),
   start: z.strictObject({ pos: Vec3, yaw: z.number().default(0) }),
   /** Random change per seed, so one lucky run doesn't count. */

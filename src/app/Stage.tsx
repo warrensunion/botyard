@@ -9,7 +9,7 @@ export function Stage({ session, picked, onPick }: { session: Session; picked: s
   useEffect(() => {
     const s = (scene.current = new StageScene(host.current!))
     s.onPick = onPick
-    session.onLoaded = ({ robot, task, bodies, poses }) => s.load(robot, task, bodies, poses)
+    session.onLoaded = ({ robot, library, task, bodies, poses }) => s.load(robot, library, task, bodies, poses)
     session.onPoses = (poses, traces) => {
       s.setPoses(poses)
       const sonar = traces.probes.findIndex((p) => p.id.endsWith('.distance'))

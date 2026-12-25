@@ -1,5 +1,5 @@
 // Messages between the page and the worker that runs the simulation.
-import type { RobotFile, TaskFile } from '../core/format.ts'
+import type { PartFile, RobotFile, TaskFile } from '../core/format.ts'
 import type { GoalReport } from './goals.ts'
 import type { SimEvent } from './simulation.ts'
 
@@ -15,7 +15,8 @@ export interface ProbeInfo {
 export const SAMPLE_SECONDS = 0.004
 
 export type ToWorker =
-  | { type: 'load'; run: number; robot: RobotFile; task: TaskFile; programs: Record<string, Uint8Array>; seed: number; play: boolean }
+  /** `custom` holds the person's own parts, which the worker can't otherwise know about. */
+  | { type: 'load'; run: number; robot: RobotFile; custom: PartFile[]; task: TaskFile; programs: Record<string, Uint8Array>; seed: number; play: boolean }
   | { type: 'play' }
   | { type: 'pause' }
   /** 1 is real time. The simulation never goes faster than asked, and slows down rather than skip. */

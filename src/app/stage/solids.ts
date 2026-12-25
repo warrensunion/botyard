@@ -1,5 +1,6 @@
 // Turns the shapes in part files into meshes.
 import * as THREE from 'three'
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Shape } from '../../core/format.ts'
@@ -30,18 +31,26 @@ function cylinder(radius: number, length: number): THREE.BufferGeometry {
   return toCreasedNormals(lathe, 0.6)
 }
 
-export function solid(shape: Shape): THREE.Mesh | null {
-  let geometry: THREE.BufferGeometry
-  if (shape.type === 'box') {
-    const [x, y, z] = shape.size
-    geometry = new RoundedBoxGeometry(x, y, z, 2, Math.min(0.0012, Math.min(x, y, z) * 0.3))
-  } else if (shape.type === 'cylinder') geometry = cylinder(shape.radius, shape.length)
-  else if (shape.type === 'sphere') geometry = new THREE.SphereGeometry(shape.radius, 32, 20)
-  else return null
-  const mesh = new THREE.Mesh(geometry, material(shape.color, shape.finish))
-  mesh.position.set(...shape.pos)
-  mesh.quaternion.set(shape.quat[1], shape.quat[2], shape.quat[3], shape.quat[0])
-  mesh.castShadow = shape.finish !== 'acrylic'
-  mesh.receiveShadow = true
-  return mesh
+function geometries(shape: Shape): THREE.BufferGeometry[] {
+  switch (shape.type) {
+    case 'box': {
+      const [x, y, z] = shape.size
+      return [new RoundedBoxGeometry(x, y, z, 2, Math.min(0.0012, Math.min(x, y, z) * 0.3))]
+    }
+    case 'cylinder': return [cylinder(shape.radius, shape.length)]
+    case 'sphere': return [new THREE.SphereGeometry(shape.radius, 32, 20)]
+    // The pieces it collides with. Drawing `display` instead is still to come.
+    case 'mesh': return shape.hulls.map((hull) => new ConvexGeometry(hull.map((p) => new THREE.Vector3(...p))))
+  }
+}
+
+export function solid(shape: Shape): THREE.Mesh[] {
+  return geometries(shape).map((geometry) => {
+    const mesh = new THREE.Mesh(geometry, material(shape.color, shape.finish))
+    mesh.position.set(...shape.pos)
+    mesh.quaternion.set(shape.quat[1], shape.quat[2], shape.quat[3], shape.quat[0])
+    mesh.castShadow = shape.finish !== 'acrylic'
+    mesh.receiveShadow = true
+    return mesh
+  })
 }

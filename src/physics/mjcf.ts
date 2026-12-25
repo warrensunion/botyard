@@ -1,9 +1,9 @@
 // Writes a MuJoCo model for one assembled robot standing in one task's world.
 import type { Assembly, AssembledBody } from '../core/assembly.ts'
 import type { JointTraits } from '../core/device.ts'
-import type { Quat, Shape, TaskFile, Vec3 } from '../core/format.ts'
+import type { Material, Quat, Shape, TaskFile, Vec3 } from '../core/format.ts'
+import { frictionBetween } from '../core/materials.ts'
 import { IDENTITY, aboutZ, compose, rotate, type Pose } from '../core/math.ts'
-
 
 export interface WorldSetup {
   timestep: number
@@ -26,7 +26,7 @@ export function volume(shape: Shape): number {
     case 'box': return shape.size[0] * shape.size[1] * shape.size[2]
     case 'cylinder': return Math.PI * shape.radius ** 2 * shape.length
     case 'sphere': return (4 / 3) * Math.PI * shape.radius ** 3
-    case 'mesh': throw new Error('Mesh shapes arrive with the CAD lane')
+    case 'mesh': throw new Error('A mesh has no volume here. Its body gives its own mass properties')
   }
 }
 
@@ -41,21 +41,50 @@ export function lowestPoint(shape: Shape, pose: Pose): number {
       const a = up([0, 0, 1])
       return at.pos[2] - (Math.abs(a) * shape.length) / 2 - shape.radius * Math.sqrt(Math.max(0, 1 - a * a))
     }
-    case 'mesh': throw new Error('Mesh shapes arrive with the CAD lane')
+    case 'mesh': return at.pos[2] + Math.min(...shape.hulls.flat().map((p) => rotate(at.quat, p)[2]))
   }
 }
 
-function geom(shape: Shape, attributes: string): string {
-  const where = `pos="${list(shape.pos)}" quat="${list(shape.quat)}"`
+/** The geoms for one shape, named `name`, or `name/0`, `name/1`... for the pieces of a mesh. */
+function geoms(shape: Shape, name: string, attributes: string, meshes: string[]): { xml: string; names: string[] } {
+  const rest = `pos="${list(shape.pos)}" quat="${list(shape.quat)}" ${attributes}`
+  const one = (kind: string) => ({ xml: `<geom name="${text(name)}" ${kind} ${rest}/>`, names: [name] })
   switch (shape.type) {
-    case 'box': return `<geom type="box" size="${list(shape.size.map((s) => s / 2))}" ${where} ${attributes}/>`
-    case 'cylinder': return `<geom type="cylinder" size="${list([shape.radius, shape.length / 2])}" ${where} ${attributes}/>`
-    case 'sphere': return `<geom type="sphere" size="${n(shape.radius)}" ${where} ${attributes}/>`
-    case 'mesh': throw new Error('Mesh shapes arrive with the CAD lane')
+    case 'box': return one(`type="box" size="${list(shape.size.map((s) => s / 2))}"`)
+    case 'cylinder': return one(`type="cylinder" size="${list([shape.radius, shape.length / 2])}"`)
+    case 'sphere': return one(`type="sphere" size="${n(shape.radius)}"`)
+    case 'mesh': {
+      const names = shape.hulls.map((_, i) => `${name}/${i}`)
+      shape.hulls.forEach((hull, i) => meshes.push(`<mesh name="${text(names[i]!)}" vertex="${list(hull.flat())}"/>`))
+      return { xml: names.map((id) => `<geom name="${text(id)}" type="mesh" mesh="${text(id)}" ${rest}/>`).join(''), names }
+    }
   }
 }
 
-function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, traits: ReadonlyMap<string, JointTraits>, pose: Pose): string {
+/** Collected while writing bodies, and written out after them. */
+interface Extras {
+  meshes: string[]
+  /** Names of the solid shapes that have a material, for friction pairs. */
+  surfaces: { robot: Surface[]; objects: Surface[] }
+}
+interface Surface { material: Material; geoms: string[] }
+
+/** Contacts that hold things need stiffer settings than the defaults. See docs/RESEARCH.md, "Holding things by friction". */
+const GRIP = 'condim="4" solref="0.004 1" solimp="0.95 0.99 0.001"'
+
+/** One entry for each two shapes whose materials are both known, so neither side's friction wins by default. */
+function pairs({ robot, objects }: Extras['surfaces']): string {
+  const out: string[] = []
+  objects.forEach((o, i) => {
+    for (const s of [...robot, ...objects.slice(i + 1)]) {
+      const mu = frictionBetween(s.material, o.material).value
+      for (const a of s.geoms) for (const b of o.geoms) out.push(`<pair geom1="${text(a)}" geom2="${text(b)}" friction="${list([mu, mu, 0.003, 0.0001, 0.0001])}" ${GRIP}/>`)
+    }
+  })
+  return out.length ? `<contact>${out.join('')}</contact>` : ''
+}
+
+function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, traits: ReadonlyMap<string, JointTraits>, pose: Pose, extras: Extras): string {
   const out: string[] = [`<body name="${text(b.name)}" pos="${list(pose.pos)}" quat="${list(pose.quat)}">`]
   if (b.parent === null) out.push('<freejoint name="root"/>')
   if (b.joint) {
@@ -70,16 +99,20 @@ function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, tra
   const solid = b.body.shapes.filter((s) => s.collide)
   const mass = b.body.mass.value
   if (b.body.com && b.body.inertia) {
-    out.push(`<inertial pos="${list(b.body.com)}" mass="${n(mass)}" diaginertia="${list(b.body.inertia)}"/>`)
+    const kind = b.body.inertia.length === 3 ? 'diaginertia' : 'fullinertia'
+    out.push(`<inertial pos="${list(b.body.com)}" mass="${n(mass)}" ${kind}="${list(b.body.inertia)}"/>`)
   } else if (!solid.length) throw new Error(`${b.name} has no solid shape, so it needs its own com and inertia`)
-  const total = solid.reduce((sum, s) => sum + volume(s), 0)
+  // A body that gives its own inertia needs no mass on its shapes.
+  const total = b.body.com && b.body.inertia ? 0 : solid.reduce((sum, s) => sum + volume(s), 0)
   const c = b.body.contact
   // Priority 1 makes a part's own friction count, not the larger of the part's and the floor's.
   const friction = c
     ? `friction="${list([c.sliding.value, c.torsional?.value ?? 0.005, c.rolling?.value ?? 0.0001])}" priority="1"${c.torsional || c.rolling ? ' condim="6"' : ''}`
     : ''
-  solid.forEach((s, i) => out.push(geom(s, `name="${text(b.name)}#${i}" group="${GROUP.robot}" mass="${n((mass * volume(s)) / total)}" ${friction}`)))
-  for (const child of children.get(b.name) ?? []) out.push(robotBody(child, children, traits, child.pose))
+  const written = solid.map((s, i) => geoms(s, `${b.name}#${i}`, `group="${GROUP.robot}" ${total ? `mass="${n((mass * volume(s)) / total)}"` : ''} ${friction}`, extras.meshes))
+  out.push(...written.map((g) => g.xml))
+  if (b.body.material) extras.surfaces.robot.push({ material: b.body.material, geoms: written.flatMap((g) => g.names) })
+  for (const child of children.get(b.name) ?? []) out.push(robotBody(child, children, traits, child.pose, extras))
   out.push('</body>')
   return out.join('')
 }
@@ -100,10 +133,17 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
   const [x, y, z] = world.start.pos
   const root = assembly.bodies[0]!
 
+  const extras: Extras = { meshes: [], surfaces: { robot: [], objects: [] } }
   const objects = world.objects.map((o) => {
-    const attributes = `name="${o.id}#0" group="${GROUP.object}" friction="${n(o.friction)} 0.005 0.0001"${o.mass ? ` mass="${n(o.mass)}"` : ''}`
-    return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${geom(o.shape, attributes)}</body>`
+    const shapes = [o.shape, ...o.more]
+    const total = o.mass ? shapes.reduce((sum, s) => sum + volume(s), 0) : 0
+    const written = shapes.map((s, i) => geoms(s, `${o.id}#${i}`, `group="${GROUP.object}" friction="${n(o.friction)} 0.005 0.0001"${o.mass ? ` mass="${n((o.mass * volume(s)) / total)}"` : ''}`, extras.meshes))
+    if (o.material) extras.surfaces.objects.push({ material: o.material, geoms: written.flatMap((g) => g.names) })
+    return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${written.map((g) => g.xml).join('')}</body>`
   })
+  const robot = robotBody(root, children, traits, { pos: [x, y, z - lowest], quat: yaw }, extras)
+  const gears = [...assembly.parts].flatMap(([instance, part]) => part.gears.map((g) =>
+    `<joint joint1="${text(`${instance}.${g.joint}`)}" joint2="${text(`${instance}.${g.follows}`)}" polycoef="${list([g.offset, g.ratio, 0, 0, 0])}" solref="0.004 1" solimp="0.99 0.9999 0.0001"/>`))
 
   return `<mujoco model="${text(assembly.robot.name)}">
 <compiler angle="radian" autolimits="false"/>
@@ -111,10 +151,13 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
 <flag autoreset="disable"/>
 </option>
 <default><geom solref="0.004 1"/></default>
+${extras.meshes.length ? `<asset>${extras.meshes.join('')}</asset>` : ''}
 <worldbody>
 <geom name="floor" type="plane" size="0 0 0.1" group="${GROUP.floor}" friction="${FLOOR_FRICTION} 0.005 0.0001"/>
 ${objects.join('\n')}
-${robotBody(root, children, traits, { pos: [x, y, z - lowest], quat: yaw })}
+${robot}
 </worldbody>
+${pairs(extras.surfaces)}
+${gears.length ? `<equality>${gears.join('')}</equality>` : ''}
 </mujoco>`
 }
