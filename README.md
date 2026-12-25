@@ -4,4 +4,4 @@ A browser sandbox where you build a robot from real components, tell an AI what 
 
 The AI writes real firmware. It runs on an emulated Arduino or Pico, which drives simulated circuits and motors, which move the robot in a physics engine. You can also import CAD parts or make your own.
 
-**Status:** a rover that stops before a wall, and an arm that finds a wooden block and puts it in a bin. See [docs/STATUS.md](docs/STATUS.md) for how to run it and what is missing.
+**Status:** a rover that stops before a wall, and an arm that finds a wooden block and puts it in a bin. Claude Code can write, run and fix their firmware through the tools in `.mcp.json`. See [docs/STATUS.md](docs/STATUS.md) for how to run it and what is missing.
