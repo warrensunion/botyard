@@ -42,8 +42,8 @@ describe('what a sketch may ask of the compiler', () => {
 })
 
 describe('what the compiler made of it', () => {
-  it.each(['\t.incbin "x"', 'a: .INCLUDE "x"', 'nop $ .incbin "x"', '\t.macro m', '\t.irpc c, abc', '\t.rept 2', '\t.mri 1', '\t.string ".incbin"'])('refuses %j', (line) => expect(readsFiles(`\t.text\n${line}\n`)).toBe(true))
-  it('allows what it normally writes', () => expect(readsFiles('\t.section\t.text.setup,"ax",@progbits\n.global\tsetup\n\t.type\tsetup, @function\nsetup:\n\tldi r24,lo8(.LC0)\n\t.string\t"include"\n')).toBe(false))
+  it.each(['\t.incbin "x"', 'a: .INCLUDE "x"', 'nop $ .incbin "x"', '\t.macro m', '\t.irpc c, abc', '\t.rept 2', '\t.mri 1', '\t.string ".incbin"'])('refuses %j', (line) => expect(readsFiles(`\t.text\n${line}\n`)).toMatch(/^\.[a-z]+$/))
+  it('allows what it normally writes', () => expect(readsFiles('\t.section\t.text.setup,"ax",@progbits\n.global\tsetup\n\t.type\tsetup, @function\nsetup:\n\tldi r24,lo8(.LC0)\n\t.string\t"include"\n')).toBeNull())
   it('lists the files it opened', () => {
     expect(filesOpened('# 1 "sketch.cpp"\n# 1 "<built-in>"\n# 1 "<command-line>"\n# 1 "C:\\\\a\\\\b.h" 1 3 4\nint x;\n# 2 "sketch.cpp" 2\n')).toEqual(['sketch.cpp', 'C:\\a\\b.h'])
   })

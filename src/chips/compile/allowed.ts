@@ -12,11 +12,11 @@ const PLAIN_SECTION = /^\s*\(\s*"[\w.]+"\s*\)/
 const READS_FILES = /\.(?:incbin|include|macro|altmacro|irpc?|irepc?|rept?|mri)\b/i
 
 /**
- * True if this assembly, written by the compiler from a sketch, could read a file. This is the check that counts: macros and
+ * The word in this assembly, written by the compiler from a sketch, that could make it read a file, or null. This is the check that counts: macros and
  * attributes can put text here that `refuse` never sees in the sketch. It looks inside strings and comments too, so nothing can
- * hide in one. The cost is that a sketch can't print ".include".
+ * hide in one. The cost is that a sketch can't print ".include" either.
  */
-export const readsFiles = (assembly: string): boolean => READS_FILES.test(assembly)
+export const readsFiles = (assembly: string): string | null => READS_FILES.exec(assembly)?.[0].toLowerCase() ?? null
 
 /** Every file the preprocessor opened, from its own output. */
 export function filesOpened(preprocessed: string): string[] {

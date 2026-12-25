@@ -62,6 +62,10 @@ void loop() {}
     expect(await compileSketch('#define F "C:/Windows/win.ini"\n#include F\nvoid setup() {}\nvoid loop() {}\n')).toMatchObject({ ok: false, diagnostics: [{ line: 2, message: expect.stringContaining('by path') }] })
   })
 
+  it('says which word is the trouble when a sketch only prints it', { timeout: 60_000 }, async () => {
+    const result = await compileSketch('void setup() { Serial.begin(9600); Serial.println("see .include"); }\nvoid loop() {}\n')
+    expect(result).toMatchObject({ ok: false, diagnostics: [{ message: expect.stringMatching(/"\.include".*only in text/) }] })
+  })
   // Each of these gets past the look at the sketch itself, and once printed the file from the robot.
   const TAKE = 'extern "C" const char taken[];\nvoid setup() { Serial.begin(9600); Serial.write(pgm_read_byte(taken)); }\nvoid loop() {}\n'
   it.each<[string, (file: string) => string]>([
@@ -75,7 +79,7 @@ void loop() {}
       const file = join(folder, 'secret.txt').replaceAll('\\', '/')
       writeFileSync(file, 'SECRET-e4c1\n')
       const result = await compileSketch(sketch(file))
-      expect(result).toMatchObject({ ok: false, diagnostics: [{ message: expect.stringContaining('read other files on this computer') }] })
+      expect(result).toMatchObject({ ok: false, diagnostics: [{ message: expect.stringMatching(/"\.(incbin|include)", which can read files/) }] })
       expect(JSON.stringify(result)).not.toContain('SECRET')
     } finally {
       rmSync(folder, { recursive: true, force: true })
