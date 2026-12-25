@@ -1,8 +1,9 @@
 // Asks where a part goes on the robot, by clicking its faces, and puts it there.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { BenchApi } from '../../app/panel.ts'
 import type { PartFile } from '../../core/format.ts'
 import type { Features } from '../features.ts'
+import { clashes } from './clash.ts'
 import { bestWay, movable, placesOn, putOn, roomAt, takeOff, type Placed, type Way } from './mount.ts'
 import { BASE_COLOR, HOLD_COLOR, samePick, type Picked, type Preview } from './preview.ts'
 
@@ -12,7 +13,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
   const { robot, library } = useSyncExternalStore(bench.subscribe, bench.get)
   const [wanted, setWanted] = useState<Choice>({ to: '', holds: '', base: null, face: null })
   const [asking, setAsking] = useState<'base' | 'face'>('base')
-  const [placed, setPlaced] = useState<(Placed & { way: Way }) | null>(null)
+  const [placed, setPlaced] = useState<(Placed & { way: Way; through: string[] }) | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
   // Another example on the bench is a robot that never had this part.
@@ -38,7 +39,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
       const w = way ?? bestWay(bare, library, part, base, held)
       const done = putOn(bare, library, part, base, held, w)
       bench.setRobot(done.robot, done.part)
-      setPlaced({ ...done.placed, way: w })
+      setPlaced({ ...done.placed, way: w, through: clashes(done.robot, new Map([...library, [done.part.id, done.part]]), [done.placed.instance, ...(c.holds ? [c.holds] : [])]) })
       setProblem(null)
     } catch (e) {
       setProblem((e as Error).message)
@@ -57,12 +58,18 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
     else takeItOff()
   }
 
+  const pickBase = (pick: Picked) => {
+    choose({ base: pick, ...(samePick(pick, choice.face) ? { face: null } : {}) })
+    if (choice.holds && !choice.face) setAsking('face')
+  }
+  /** The biggest face it would stand on as it was drawn, which is out of sight and most often the one wanted. */
+  const underside = features.faces.reduce((best, f, i) => (f.normal[2] < -0.99 && f.area > (features.faces[best]?.area ?? 0) ? i : best), -1)
+  const below: Picked = { kind: 'face', index: underside }
   useEffect(() => {
     if (!preview) return
     preview.onPick = (pick) => {
-      if (asking === 'face') return choose({ face: pick, ...(samePick(pick, choice.base) ? { base: null } : {}) })
-      choose({ base: pick, ...(samePick(pick, choice.face) ? { face: null } : {}) })
-      if (choice.holds && !choice.face) setAsking('face')
+      if (asking === 'face') choose({ face: pick, ...(samePick(pick, choice.base) ? { base: null } : {}) })
+      else pickBase(pick)
     }
     preview.choose([
       ...(choice.base ? [{ pick: choice.base, color: BASE_COLOR }] : []),
@@ -80,7 +87,9 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
           {places.map((p) => <option key={p.ref} value={p.ref}>{p.label}</option>)}
         </select>
       </label>
-      <FaceButton color={BASE_COLOR} active={asking === 'base'} chosen={choice.base !== null} onClick={() => setAsking('base')} which="the face that sits there" />
+      <FaceButton color={BASE_COLOR} active={asking === 'base'} chosen={choice.base !== null} onClick={() => setAsking('base')} which="the face that sits there">
+        {underside >= 0 && !samePick(choice.base, below) && <button type="button" className="link" onClick={() => pickBase(below)}>Use the underside</button>}
+      </FaceButton>
       <label>Holds
         <select value={choice.holds} onChange={(e) => {
           choose({ holds: e.target.value, face: null })
@@ -92,6 +101,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
       </label>
       {choice.holds && <FaceButton color={HOLD_COLOR} active={asking === 'face'} chosen={choice.face !== null} onClick={() => setAsking('face')} which="the face that holds it" />}
       {problem && <p className="import-error" role="alert">{problem}.</p>}
+      {on && on.through.length > 0 && <p className="import-notes" role="status">It goes through {listed(on.through)}. Turn it, slide it, or pick another face to sit on.</p>}
       {on && (
         <>
           <Turns label="Turn it" value={on.way.turn} onChange={(turn) => put(choice, { ...on.way, turn })} />
@@ -108,12 +118,17 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
   )
 }
 
-function FaceButton({ color, active, chosen, which, onClick }: { color: string; active: boolean; chosen: boolean; which: string; onClick: () => void }) {
+const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((n) => `the ${n}`))
+
+function FaceButton({ color, active, chosen, which, onClick, children }: { color: string; active: boolean; chosen: boolean; which: string; onClick: () => void; children?: ReactNode }) {
   return (
-    <button type="button" className="face-button" aria-pressed={active} onClick={onClick}>
-      <i style={{ borderColor: color, background: chosen ? color : undefined }} />
-      <span>{chosen ? `Got ${which}` : active ? `Click ${which}, in the picture above. Drag to turn it` : `Choose ${which}`}</span>
-    </button>
+    <div className="face-choice" data-more={children !== undefined || undefined}>
+      <button type="button" className="face-button" aria-pressed={active} onClick={onClick}>
+        <i style={{ borderColor: color, background: chosen ? color : undefined }} />
+        <span>{chosen ? `Got ${which}` : active ? `Click ${which}, or drag to turn it` : `Choose ${which}`}</span>
+      </button>
+      {children}
+    </div>
   )
 }
 

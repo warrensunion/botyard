@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, test } from 'vitest'
 import { finish, openFile } from '../../src/cad/import/import.ts'
+import { clashes } from '../../src/cad/import/clash.ts'
 import { bestWay, boxesFrom, movable, placesOn, putOn, roomAt, takeOff, type Base, type Held } from '../../src/cad/import/mount.ts'
 import { toDataUrl, writeGlb } from '../../src/cad/glb.ts'
 import { makePart } from '../../src/cad/make-part.ts'
@@ -17,6 +18,8 @@ const task = TaskFile.parse(readJson('tasks/stop-before-wall.json'))
 let bracket: PartFile
 let base: Base
 let held: Held
+/** The top of the foot, which is easy to click by mistake because it's in plain view. */
+let wrongWayUp: Base
 
 beforeAll(async () => {
   const file = await openFile('sensor-bracket.step', readFileSync('examples/parts/sensor-bracket.step'))
@@ -25,6 +28,7 @@ beforeAll(async () => {
   const facing = (x: number, y: number, z: number) => part.features.faces.filter((f) => f.normal[0] * x + f.normal[1] * y + f.normal[2] * z > 0.999).sort((a, b) => b.area - a.area)[0]!
   base = { spot: facing(0, 0, -1), to: 'chassis.deck' }
   held = { spot: facing(1, 0, 0), instance: 'sensor' }
+  wrongWayUp = { spot: facing(0, 0, 1), to: 'chassis.deck' }
 })
 
 /** Where the sensor is and which way it looks, with the robot standing still. */
@@ -88,6 +92,19 @@ test('takes it off again without undoing anything else', () => {
   expect(takeOff(robot, on.placed)).toBe(robot)
   // While it's on, no other part of theirs can take the sensor from it.
   expect(movable(on.robot, libraryWith([on.part])).map((m) => m.instance)).not.toContain('sensor')
+})
+
+test('says what it goes through', () => {
+  const through = (b: Base, h: Held | null, slide?: [number, number]) => {
+    const way = bestWay(robot, LIBRARY, bracket, b, h)
+    const on = putOn(robot, LIBRARY, bracket, b, h, slide ? { ...way, slide } : way)
+    return clashes(on.robot, libraryWith([on.part]), [on.placed.instance, ...(h ? [h.instance] : [])])
+  }
+  expect(through(base, held)).toEqual([])
+  expect(through(base, null)).toEqual([])
+  expect(through(wrongWayUp, null)).toContain('Two-wheel chassis plate')
+  const uno = footprints(robot, LIBRARY as ReturnType<typeof libraryWith>).get('uno.board')!
+  expect(through(base, null, [0, 1].map((i) => (uno.min[i]! + uno.max[i]!) / 2) as [number, number])).toEqual(['Arduino Uno R3'])
 })
 
 test('says so when it would hang off the edge', () => {

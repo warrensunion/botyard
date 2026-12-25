@@ -13,6 +13,8 @@ export interface Repaired {
 
 /** A gap bigger than this share of the whole surface is more likely a missing side than a slip. */
 const BIGGEST_GAP = 0.05
+/** Points round one gap. Past this it's a tear, with no one right way to close it. */
+const LONGEST_GAP = 3000
 
 type Triangle = [number, number, number]
 type Point = [number, number, number]
@@ -38,8 +40,8 @@ export function repair({ positions, indices }: TriMesh): Repaired {
   const flipped = faceOneWay(triangles, points.length / 3)
   if (flipped) fixes.push(`Turned round ${some(flipped, 'triangle')} facing the wrong way`)
 
-  const filled = closeGaps(triangles, at, points.length / 3)
-  if (filled) fixes.push(`Filled ${some(filled, 'small gap')} in the surface`)
+  const { gaps, share } = closeGaps(triangles, at, points.length / 3)
+  if (gaps) fixes.push(`Filled ${some(gaps, 'small gap')} in the surface${share < 0.01 ? '' : `, ${Math.round(share * 100)}% of it`}`)
 
   const { solids, turned } = shells(triangles, at, points.length / 3)
   if (turned) fixes.push('The surface was inside out, so it was turned the right way')
@@ -106,21 +108,20 @@ function edgesOf(triangles: readonly Triangle[], count: number): Map<number, num
 const runs = ([a, b, c]: Triangle, p: number, q: number) => (a === p && b === q) || (b === p && c === q) || (c === p && a === q)
 
 function withoutCopies(triangles: Triangle[], count: number): Triangle[] {
-  const crowded = new Set([...edgesOf(triangles, count).values()].filter((ts) => ts.length > 2).flat())
+  const crowds = [...edgesOf(triangles, count).values()].filter((ts) => ts.length > 2)
+  const crowded = new Set(crowds.flat())
+  const uneven = new Set(crowds.filter((ts) => ts.length % 2).flat())
   const seen = new Map<string, number>()
   const drop = new Set<number>()
   for (const t of crowded) {
     const key = triangles[t]!.toSorted((a, b) => a - b).join()
     const before = seen.get(key)
     if (before === undefined) seen.set(key, t)
-    else {
-      drop.add(t)
-      // Back to back, the two enclose nothing, so neither belongs.
-      const [a, b] = triangles[t]!
-      if (!runs(triangles[before]!, a, b)) {
-        drop.add(before)
-        seen.delete(key)
-      }
+    else if (runs(triangles[before]!, triangles[t]![0], triangles[t]![1])) drop.add(t)
+    // Back to back is how two solids look where they touch. If it leaves an edge with a side too many, neither belongs.
+    else if (uneven.has(t)) {
+      drop.add(t).add(before)
+      seen.delete(key)
     }
   }
   return drop.size ? triangles.filter((_, t) => !drop.has(t)) : triangles
@@ -163,8 +164,8 @@ const cross = (a: Point, b: Point): Point => [a[1] * b[2] - a[2] * b[1], a[2] * 
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const size = (a: Point) => Math.sqrt(dot(a, a))
 
-/** Fills gaps small enough to have one obvious answer. Adds to `triangles`, and returns how many gaps there were. */
-function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: number): number {
+/** Fills gaps small enough to have one obvious answer. Adds to `triangles`, and returns how many there were and their share of the surface. */
+function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: number): { gaps: number; share: number } {
   const next = new Map<number, number[]>()
   /** Which way the surface faces on the other side of each open edge. */
   const beside = new Map<number, Point>()
@@ -178,21 +179,32 @@ function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: numbe
     beside.set(key, facingOf(triangles[ts[0]!]!, at))
     open++
   }
-  if (!open) return 0
+  if (!open) return { gaps: 0, share: 0 }
 
   const whole = triangles.reduce((sum, [a, b, c]) => sum + size(cross(minus(at(b), at(a)), minus(at(c), at(a)))) / 2, 0)
   const loops = loopsIn(next)
   if (!loops) throw new Problem('The surface has a gap that doesn’t close up. Export it again as a solid')
+  const gaps: { loop: number[]; facing: Point; middle: Point }[] = []
   for (const loop of loops) {
+    if (loop.length > LONGEST_GAP) throw new Problem('The surface has a long, ragged gap, and there is no telling how to close it. Export it again as a solid')
     const ring = loop.map(at)
     const facing = ring.reduce<Point>((sum, p, i) => {
       const c = cross(minus(p, ring[0]!), minus(ring[(i + 1) % ring.length]!, ring[0]!))
       return [sum[0] + c[0] / 2, sum[1] + c[1] / 2, sum[2] + c[2] / 2]
     }, [0, 0, 0])
     if (size(facing) > whole * BIGGEST_GAP) throw new Problem('A whole side of this shape is missing, so it isn’t a solid. Close it in your CAD program, then export it again')
-    triangles.push(...patch(loop, at, facing, (p, q) => beside.get(Math.min(p, q) * count + Math.max(p, q))))
+    const middle = [0, 1, 2].map((i) => (ring.reduce((m, p) => Math.min(m, p[i]!), Infinity) + ring.reduce((m, p) => Math.max(m, p[i]!), -Infinity)) / 2) as Point
+    gaps.push({ loop, facing, middle })
   }
-  return loops.length
+  for (const [i, a] of gaps.entries()) for (const b of gaps.slice(i + 1)) {
+    // Two gaps back to back, one straight behind the other, are the two ends of a hole. Closing them would fill it in.
+    const [d, sa, sb] = [minus(b.middle, a.middle), size(a.facing) || 1, size(b.facing) || 1]
+    const along = dot(d, a.facing) / sa
+    const aside = Math.sqrt(Math.max(0, dot(d, d) - along * along))
+    if (dot(a.facing, b.facing) < -0.7 * sa * sb && along < 0 && aside < 0.25 * Math.sqrt(Math.min(sa, sb))) throw new Problem('A hole through this part has lost its wall, so there is no telling what is solid. Mend it in your CAD program, then export it again')
+  }
+  for (const { loop, facing } of gaps) triangles.push(...patch(loop, at, facing, (p, q) => beside.get(Math.min(p, q) * count + Math.max(p, q))))
+  return { gaps: gaps.length, share: gaps.reduce((sum, g) => sum + size(g.facing), 0) / whole }
 }
 
 const facingOf = ([a, b, c]: Triangle, at: (i: number) => Point): Point => {
@@ -207,24 +219,74 @@ const facingOf = ([a, b, c]: Triangle, at: (i: number) => Point): Point => {
  */
 function patch(loop: number[], at: (i: number) => Point, facing: Point, beside: (p: number, q: number) => Point | undefined): Triangle[] {
   const out: Triangle[] = []
-  const left = [...loop]
+  // Corners still to be cut, each knowing its neighbours.
+  const next = loop.map((_, i) => (i + 1) % loop.length)
+  const last = loop.map((_, i) => (i + loop.length - 1) % loop.length)
   const turnsLeft = (a: number, b: number, c: number) => dot(cross(minus(at(b), at(a)), minus(at(c), at(b))), facing)
-  while (left.length > 3) {
-    let best = 0
-    let score = -Infinity
-    for (let i = 0; i < left.length; i++) {
-      const [a, b, c] = [left[(i + left.length - 1) % left.length]!, left[i]!, left[(i + 1) % left.length]!]
-      const covers = left.some((p) => p !== a && p !== b && p !== c && turnsLeft(a, b, p) >= 0 && turnsLeft(b, c, p) >= 0 && turnsLeft(c, a, p) >= 0)
-      const own = facingOf([a, b, c], at)
-      const flush = [beside(a, b), beside(b, c)].filter((n) => n && dot(n, own) > 0.9999).length
-      const s = flush === 2 ? 3 + dot(own, facing) / size(facing) : covers ? -1 : turnsLeft(a, b, c) / size(facing) ** 2
-      if (s > score) [score, best] = [s, i]
+  const ear = (i: number): Triangle => [loop[last[i]!]!, loop[i]!, loop[next[i]!]!]
+  const worth = (i: number): number => {
+    const [a, b, c] = ear(i)
+    const own = facingOf([a, b, c], at)
+    const flush = [beside(a, b), beside(b, c)].filter((n) => n && dot(n, own) > 0.9999).length
+    if (flush === 2) return 3 + dot(own, facing) / size(facing)
+    for (let j = next[next[i]!]!; j !== last[i]; j = next[j]!) {
+      const p = loop[j]!
+      if (turnsLeft(a, b, p) >= 0 && turnsLeft(b, c, p) >= 0 && turnsLeft(c, a, p) >= 0) return -1
     }
-    out.push([left[(best + left.length - 1) % left.length]!, left[best]!, left[(best + 1) % left.length]!])
-    left.splice(best, 1)
+    return turnsLeft(a, b, c) / size(facing) ** 2
   }
-  if (left.length === 3) out.push(left as Triangle)
+  const score = loop.map((_, i) => worth(i))
+  let looks = 20
+  let start = 0
+  for (let left = loop.length; left > 3; left--) {
+    const pick = () => {
+      let best = start
+      for (let i = next[start]!; i !== start; i = next[i]!) if (score[i]! > score[best]!) best = i
+      return best
+    }
+    let best = pick()
+    if (score[best]! < 0 && looks-- > 0) {
+      for (let i = start, n = 0; n < left; i = next[i]!, n++) score[i] = worth(i)
+      best = pick()
+    }
+    out.push(ear(best))
+    const [before, after] = [last[best]!, next[best]!]
+    next[before] = after
+    last[after] = before
+    start = after
+    // Cutting off an ear only changes the two beside it.
+    score[before] = worth(before)
+    score[after] = worth(after)
+  }
+  if (loop.length > 2) out.push(ear(start))
   return out
+}
+
+/**
+ * The triangle that carries on the same solid past the edge from p to q. Where solids touch, more than two share an edge, and
+ * the right one is the first met on the way round through the inside.
+ */
+function across(triangles: readonly Triangle[], t: number, p: number, q: number, sharing: readonly number[], at: (i: number) => Point): number | undefined {
+  if (sharing.length === 2) return sharing.find((o) => o !== t)
+  const edge = minus(at(q), at(p))
+  const flat = (o: number): Point => {
+    const v = minus(at(triangles[o]!.find((i) => i !== p && i !== q)!), at(p))
+    const s = dot(v, edge) / dot(edge, edge)
+    return minus(v, [edge[0] * s, edge[1] * s, edge[2] * s])
+  }
+  const own = flat(t)
+  const inward = cross(own, edge)
+  let best: number | undefined
+  let least = Infinity
+  for (const o of sharing) {
+    if (o === t || runs(triangles[o]!, p, q)) continue
+    const way = flat(o)
+    const angle = Math.atan2(dot(way, inward) / size(inward), dot(way, own) / size(own))
+    // One lying right against this belongs to the solid on the other side, so it comes last.
+    const turn = angle < 1e-6 ? angle + 2 * Math.PI : angle
+    if (turn < least) [least, best] = [turn, o]
+  }
+  return best
 }
 
 /** Sorts the surface into solids and the cavities inside them, and turns any that are inside out. */
@@ -239,9 +301,8 @@ function shells(triangles: Triangle[], at: (i: number) => Point, count: number):
     for (let i = 0; i < members.length; i++) {
       const [a, b, c] = triangles[members[i]!]!
       for (const [p, q] of [[a, b], [b, c], [c, a]] as const) {
-        const pair = edges.get(Math.min(p, q) * count + Math.max(p, q))!
-        // Two solids that only touch along an edge share it four ways, and stay two solids.
-        if (pair.length === 2) for (const t of pair) if (group[t]! < 0) {
+        const t = across(triangles, members[i]!, p, q, edges.get(Math.min(p, q) * count + Math.max(p, q))!, at)
+        if (t !== undefined && group[t]! < 0) {
           group[t] = found.length
           members.push(t)
         }

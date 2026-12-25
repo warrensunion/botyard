@@ -48,8 +48,9 @@ describe('collision pieces', () => {
     const { user, system } = process.cpuUsage(before)
     expect((user + system) / 1e6).toBeLessThan(8)
     expect(collision.hulls.length).toBeLessThanOrEqual(32)
-    // Better than one big wrapping, which would be 17 mm out.
-    expect(collision.gap * 1000).toBeLessThan(6)
+    // One big wrapping would fill space 17 mm from anything real. This fills some between the posts, and says so.
+    expect(collision.gap * 1000).toBeLessThan(11)
+    expect(collision.blocked).toBeCloseTo(collision.gap * 2, 6)
     expect(surface.indices.length / 3).toBeLessThanOrEqual(20_000)
     // Its surface is thinned for the screen, and its holes can still be picked: 96 below, 48 and 48 countersinks above.
     expect(features.holes.filter((h) => h.normal[2] < -0.9)).toHaveLength(96)

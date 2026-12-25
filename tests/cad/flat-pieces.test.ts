@@ -48,10 +48,9 @@ describe('an outline in convex pieces', () => {
       expect(inside, `${turn}`).toBe(false)
     }
   })
-  it('fills holes that are too small to matter, and says which', () => {
-    const { loops, filled, open } = squareOff([box(0, 0, 50, 50), hole(10, 10, 1.6), hole(30, 30, 8)], 8, 3)
-    expect([loops.length, filled.length, open.length]).toEqual([2, 1, 1])
-    expect(filled[0]!.radius).toBeCloseTo(1.6, 6)
+  it('fills holes that are too small to matter', () => {
+    const { loops, open } = squareOff([box(0, 0, 50, 50), hole(10, 10, 1.6), hole(30, 30, 8)], 8, 3)
+    expect([loops.length, open.length]).toEqual([2, 1])
   })
 })
 

@@ -33,7 +33,7 @@ const instanceOf = (ref: string) => ref.slice(0, ref.indexOf('.'))
 const partOf = (robot: RobotFile, library: PartLibrary, instance: string) => library.get(robot.parts[instance]?.part ?? '')
 
 /** What a person calls it. Two of the same part are told apart by where they are, such as "left wheel". */
-function nameOf(robot: RobotFile, library: PartLibrary, instance: string): string {
+export function nameOf(robot: RobotFile, library: PartLibrary, instance: string): string {
   const plain = (i: string) => robot.parts[i]?.label ?? partOf(robot, library, i)?.name ?? i
   const name = plain(instance)
   return Object.keys(robot.parts).some((i) => i !== instance && plain(i) === name) ? `${name} (${words(instance)})` : name
@@ -110,7 +110,7 @@ export function takeOff(robot: RobotFile, { instance, was }: Placed): RobotFile 
 }
 
 /** Where each body is with the robot standing still, from its root. */
-function posesOf(robot: RobotFile, library: PartLibrary): Map<string, Pose> {
+export function posesOf(robot: RobotFile, library: PartLibrary): Map<string, Pose> {
   const out = new Map<string, Pose>()
   for (const b of assemble(robot, library).bodies) {
     const parent = b.parent && out.get(b.parent)

@@ -141,6 +141,9 @@ export function readGlb(bytes: Uint8Array, mostTriangles = Infinity): TriMesh {
       const mode = p.mode ?? 4
       if (mode < 4) continue // Points and lines have no surface.
       if (mode > 4) throw new Problem('This GLB stores its triangles as strips. Export it again as plain triangles')
+      const count = (accessor: number | undefined) => gltf.accessors?.[accessor ?? -1]?.count ?? 0
+      // Counted before reading, because a small file can ask for the same data any number of times.
+      if (positions.length / 3 + count(p.attributes.POSITION) > mostTriangles * 3 || (indices.length + count(p.indices)) / 3 > mostTriangles) throw new Problem(TOO_DETAILED)
       const points = numbers(p.attributes.POSITION ?? -1, 3)
       const first = positions.length / 3
       const corners = p.indices === undefined ? Float64Array.from({ length: points.length / 3 }, (_, i) => i) : numbers(p.indices, 1)
@@ -158,7 +161,8 @@ export function readGlb(bytes: Uint8Array, mostTriangles = Infinity): TriMesh {
     }
     for (const child of node.children ?? []) visit(child, m, depth + 1)
   }
-  const roots = gltf.scenes?.[gltf.scene ?? 0]?.nodes ?? gltf.nodes?.map((_, i) => i) ?? []
+  const held = new Set(gltf.nodes?.flatMap((n) => n.children ?? []))
+  const roots = gltf.scenes?.[gltf.scene ?? 0]?.nodes ?? gltf.nodes?.map((_, i) => i).filter((i) => !held.has(i)) ?? []
   for (const id of roots) visit(id, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 0)
   return { positions: Float64Array.from(positions), indices: Uint32Array.from(indices) }
 }

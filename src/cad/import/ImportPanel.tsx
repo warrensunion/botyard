@@ -51,9 +51,13 @@ export default function ImportPanel({ bench }: PanelProps) {
   const host = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
 
+  const [problem, setProblem] = useState<string | null>(null)
+
   const stop = useCallback(() => {
     job.current?.stop()
     job.current = null
+    // Its answer will never come now.
+    setRefining(false)
   }, [])
   useEffect(() => stop, [stop])
 
@@ -81,6 +85,7 @@ export default function ImportPanel({ bench }: PanelProps) {
 
   const goTo = (next: Stage) => {
     setShowPieces(false)
+    setProblem(null)
     setStage(next)
   }
   /** Runs one step of an import and shows what went wrong if it fails, unless another file has taken over meanwhile. */
@@ -98,18 +103,23 @@ export default function ImportPanel({ bench }: PanelProps) {
     { at: 'check', opened, metres, part: await own.finish(metres, keep ? { smallest: 0 } : {}) }
   )
 
-  const open = (file: File) => {
+  const open = (name: string, get: () => Promise<File>) => {
     stop()
     const own = (job.current = new ImportJob())
     setKeepSmall(false)
-    setName(nameFrom(file.name))
-    goTo({ at: 'reading', name: file.name })
+    setName(nameFrom(name))
+    goTo({ at: 'reading', name })
     void attempt(own, async () => {
-      const opened = await own.open(file)
+      const opened = await own.open(await get())
       return opened.metresPerUnit === null ? { at: 'units', opened } : finish(own, opened, opened.metresPerUnit, false)
     })
   }
-  const trySample = async () => open(new File([await (await fetch(sampleUrl)).blob()], 'sensor-bracket.step'))
+  const openFile = (file: File) => open(file.name, async () => file)
+  const trySample = () => open('sensor-bracket.step', async () => {
+    const answer = await fetch(sampleUrl).catch(() => null)
+    if (!answer?.ok) throw new Error('The sample didn’t load. Check your connection and try again')
+    return new File([await answer.blob()], 'sensor-bracket.step')
+  })
   const toStart = () => {
     stop()
     goTo({ at: 'start' })
@@ -119,7 +129,7 @@ export default function ImportPanel({ bench }: PanelProps) {
     if (!own || stage.at !== 'check') return
     setKeepSmall(keep)
     setRefining(true)
-    void attempt(own, () => finish(own, stage.opened, stage.metres, keep)).finally(() => setRefining(false))
+    void attempt(own, () => finish(own, stage.opened, stage.metres, keep)).finally(() => job.current === own && setRefining(false))
   }
 
   const shown: Mine | undefined = stage.at === 'mine' ? mine.find((m) => m.file.id === stage.id) : undefined
@@ -138,12 +148,18 @@ export default function ImportPanel({ bench }: PanelProps) {
     let id = wanted
     for (let n = 2; library.has(id); n++) id = `${wanted}-${n}`
     const { color, finish: surfaceFinish } = MATERIALS[made]
-    const file = makePart({
-      id, name: name.trim() || 'My part', material: made, mass, surface, hulls: collision.hulls, simple: collision.simple,
-      display: toDataUrl(writeGlb(surface)), color, finish: surfaceFinish,
-      summary: `Imported ${stage.opened.kind.toUpperCase()} file, ${sizeText(extent)}`,
-    })
-    bench.addPart(file)
+    let file: PartFile
+    try {
+      file = makePart({
+        id, name: name.trim() || 'My part', material: made, mass, surface, hulls: collision.hulls, simple: collision.simple,
+        display: toDataUrl(writeGlb(surface)), color, finish: surfaceFinish,
+        summary: `Imported ${stage.opened.kind.toUpperCase()} file, ${sizeText(extent)}`,
+      })
+      bench.addPart(file)
+    } catch (e) {
+      console.error(e)
+      return setProblem('botyard couldn’t make a part out of this one. Try exporting it again with less detail')
+    }
     setMine((all) => [...all, { file, from: stage.part, made }])
     stop()
     setStage({ at: 'mine', id })
@@ -159,7 +175,7 @@ export default function ImportPanel({ bench }: PanelProps) {
       e.preventDefault()
       setOver(false)
       const file = e.dataTransfer.files[0]
-      if (file) open(file)
+      if (file) openFile(file)
     },
   }
 
@@ -171,10 +187,10 @@ export default function ImportPanel({ bench }: PanelProps) {
           <div className="import-drop">
             <h2>Drop a CAD file here</h2>
             <p>STEP, STL, 3MF or GLB, up to 50 MB. It stays on this computer.</p>
-            <FileButton onFile={open} />
+            <FileButton onFile={openFile} />
           </div>
           {mine.length === 0
-            ? <p className="import-hint">Nothing to hand? <button type="button" className="link" onClick={() => void trySample()}>Try the sample bracket</button></p>
+            ? <p className="import-hint">Nothing to hand? <button type="button" className="link" onClick={trySample}>Try the sample bracket</button></p>
             : (
               <section className="my-parts">
                 <h2>Your parts</h2>
@@ -208,6 +224,7 @@ export default function ImportPanel({ bench }: PanelProps) {
           {(stage.part.collision.filled.length > 0 || keepSmall) && (
             <label className="tick"><input type="checkbox" checked={keepSmall} disabled={refining} onChange={(e) => keepHoles(e.target.checked)} />Keep holes under 6 mm open. Slower to simulate, and only needed if something thin goes through them.</label>
           )}
+          {problem && <p className="import-error" role="alert">{problem}.</p>}
           <div className="import-buttons">
             <button type="submit" className="primary" disabled={refining}>{refining ? 'Working…' : 'Add to my parts'}</button>
             <button type="button" onClick={toStart}>Cancel</button>

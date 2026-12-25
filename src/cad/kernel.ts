@@ -34,18 +34,18 @@ export function meshOf(k: OcctKernel, solid: ShapeHandle, tolerance = 0.0001, tu
 
 /**
  * Every solid in a STEP file, in the kernel's millimetres whatever unit the file uses. Empty if it only has surfaces that
- * don't close up. Throws if the file is damaged.
+ * don't close up. `loose` is how many faces belong to no solid. Throws if the file is damaged.
  */
-export function readStep(k: OcctKernel, text: string): { solids: ShapeHandle[]; sewn: boolean } {
+export function readStep(k: OcctKernel, text: string): { solids: ShapeHandle[]; sewn: boolean; loose: number } {
   const shape = k.importStep(text)
   const solids = k.getSubShapes(shape, 'solid')
-  if (solids.length) return { solids, sewn: false }
   const faces = k.getSubShapes(shape, 'face')
-  if (!faces.length) return { solids: [], sewn: false }
+  if (solids.length) return { solids, sewn: false, loose: faces.length - k.getSubShapes(k.makeCompound(solids), 'face').length }
+  if (!faces.length) return { solids: [], sewn: false, loose: 0 }
   try {
     const joined = k.sewAndSolidify(faces)
-    return { solids: k.getSubShapes(joined, 'solid').filter((s) => k.isValid(s) && k.getVolume(s) !== 0), sewn: true }
+    return { solids: k.getSubShapes(joined, 'solid').filter((s) => k.isValid(s) && k.getVolume(s) !== 0), sewn: true, loose: 0 }
   } catch {
-    return { solids: [], sewn: true }
+    return { solids: [], sewn: true, loose: 0 }
   }
 }

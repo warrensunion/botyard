@@ -27,7 +27,9 @@ export class ImportJob {
   async open(file: File): Promise<Opened> {
     // Checked before reading, so a huge file never gets into memory.
     if (file.size > MOST_BYTES) throw tooBig(file.size)
-    const bytes = new Uint8Array(await file.arrayBuffer())
+    const bytes = new Uint8Array(await file.arrayBuffer().catch(() => {
+      throw new Error('This can’t be read. If it’s a folder, open it and drop in the file itself')
+    }))
     const answer = await this.ask({ type: 'open', name: file.name, bytes }, [bytes.buffer])
     if (answer.type !== 'opened') throw new Error('The importer answered out of turn')
     return answer.opened

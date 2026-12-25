@@ -10,7 +10,9 @@ export interface RawMesh extends TriMesh {
 }
 
 export const MOST_TRIANGLES = 500_000
-/** The biggest file inside a 3MF once unpacked. A tiny zip can hold an enormous one. */
+/** Three for each triangle, if none are shared. */
+const MOST_POINTS = MOST_TRIANGLES * 3
+/** The most a 3MF may hold once unpacked. A tiny zip can hold enormous files. */
 const MOST_UNPACKED = 300e6
 
 const cutOff = (kind: string) => new Problem(`This ${kind} stops partway through. Export or download it again`)
@@ -25,12 +27,14 @@ export function readStl(bytes: Uint8Array): RawMesh {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const count = bytes.length >= 84 ? view.getUint32(80, true) : 0
   const start = new TextDecoder().decode(bytes.subarray(0, 1000))
-  const isText = /^\s*solid\b/.test(start) && (/\bfacet\b/.test(start) || /\bendsolid\b/.test(start)) && bytes.length !== 84 + count * 50
+  const isText = /^\s*solid\b/i.test(start) && /\b(facet|endsolid)\b/i.test(start) && bytes.length !== 84 + count * 50
   if (isText) {
     const text = new TextDecoder().decode(bytes)
-    if (!/\bendsolid\b/.test(text.slice(-1000))) throw cutOff('STL file')
+    if (!/\bendsolid\b/i.test(text.slice(-1000))) throw cutOff('STL file')
     const corners: number[] = []
-    for (const [, x, y, z] of text.matchAll(/\bvertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) {
+    // At the start of a line, because the part's own name may have the word in it.
+    const lines = /^[ \t]*vertex[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)/gim
+    for (const [, x, y, z] of text.matchAll(lines)) {
       corners.push(Number(x), Number(y), Number(z))
       if (corners.length > MOST_TRIANGLES * 9) throw new Problem(TOO_DETAILED)
     }
@@ -45,40 +49,67 @@ export function readStl(bytes: Uint8Array): RawMesh {
   return loose(corners, null)
 }
 
-const UNITS: Record<string, number> = { micron: 1e-6, millimeter: 1e-3, centimeter: 1e-2, inch: 0.0254, foot: 0.3048, meter: 1 }
+const UNITS = new Map([['micron', 1e-6], ['millimeter', 1e-3], ['centimeter', 1e-2], ['inch', 0.0254], ['foot', 0.3048], ['meter', 1]])
 
-interface Model { unit: number; objects: Map<string, { points: number[]; triangles: number[]; uses: Use[]; solid: boolean }>; items: Use[] }
+/** `unit` is null if it names one that doesn't exist, so the person gets asked. */
+interface Model { unit: number | null; objects: Map<string, { points: number[]; triangles: number[]; uses: Use[]; solid: boolean }>; items: Use[] }
 interface Use { object: string; path: string | null; place: number[] }
 
-const attribute = (tag: string, name: string) => new RegExp(`(?:^|\\s)(?:[\\w.-]+:)?${name}\\s*=\\s*["']([^"']*)["']`).exec(tag)?.[1]
+/** The tags in an XML file, without its remarks. It goes straight through once, so no file can make it slow. */
+function* tags(xml: string): Generator<string> {
+  for (let at = xml.indexOf('<'); at >= 0; at = xml.indexOf('<', at)) {
+    const skip = xml.startsWith('<!--', at) ? '-->' : xml.startsWith('<![CDATA[', at) ? ']]>' : null
+    let end = skip ? xml.indexOf(skip, at + 4) : at + 1
+    while (!skip && end < xml.length && xml[end] !== '>') {
+      // A name in quotes may have a > in it.
+      if (xml[end] === '"' || xml[end] === "'") end = xml.indexOf(xml[end]!, end + 1)
+      if (end < 0) break
+      end++
+    }
+    if (end < 0) return
+    if (!skip) yield xml.slice(at + 1, end)
+    at = end + (skip?.length ?? 1)
+  }
+}
+
+function attributesOf(tag: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const [, prefix, name, a, b] of tag.matchAll(/(?<![\w.:-])([\w.-]+:)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) if (!prefix || !out.has(name!)) out.set(name!, a ?? b ?? '')
+  return out
+}
 
 function readModel(xml: string): Model {
   const model: Model = { unit: 1e-3, objects: new Map(), items: [] }
   let object: { points: number[]; triangles: number[]; uses: Use[]; solid: boolean } | null = null
-  let triangles = 0
-  const use = (tag: string): Use => {
-    const place = attribute(tag, 'transform')?.trim().split(/\s+/).map(Number) ?? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+  let [triangles, points] = [0, 0]
+  const use = (is: Map<string, string>): Use => {
+    const place = is.get('transform')?.trim().split(/\s+/).map(Number) ?? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
     if (place.length !== 12) throw new Problem('This 3MF file is damaged: a part’s position doesn’t make sense')
-    return { object: attribute(tag, 'objectid') ?? '', path: attribute(tag, 'path') ?? null, place }
+    return { object: is.get('objectid') ?? '', path: is.get('path') ?? null, place }
   }
-  for (const [, name, tag] of xml.matchAll(/<(?:[\w.-]+:)?(model|object|vertex|triangle|component|item)\b([^>]*)>/g)) {
+  for (const tag of tags(xml)) {
+    const name = /^(?:[\w.-]+:)?(model|object|vertex|triangle|component|item)(?=[\s/]|$)/.exec(tag)?.[1]
+    if (!name) continue
+    const is = attributesOf(tag)
+    const number = (key: string) => Number(is.get(key))
     switch (name) {
-      case 'model': {
-        const unit = attribute(tag!, 'unit') ?? 'millimeter'
-        model.unit = UNITS[unit] ?? 1e-3
-        break
-      }
+      case 'model': model.unit = UNITS.get((is.get('unit') ?? 'millimeter').trim().toLowerCase()) ?? null; break
       case 'object':
-        object = { points: [], triangles: [], uses: [], solid: ['model', 'solidsupport', undefined].includes(attribute(tag!, 'type')) }
-        model.objects.set(attribute(tag!, 'id') ?? '', object)
+        // The other types are supports and loose surfaces for the printer.
+        object = { points: [], triangles: [], uses: [], solid: (is.get('type') ?? 'model') === 'model' }
+        model.objects.set(is.get('id') ?? '', object)
         break
-      case 'vertex': object?.points.push(Number(attribute(tag!, 'x')), Number(attribute(tag!, 'y')), Number(attribute(tag!, 'z'))); break
+      case 'vertex':
+        if (++points > MOST_POINTS) throw new Problem(TOO_DETAILED)
+        object?.points.push(number('x'), number('y'), number('z'))
+        break
       case 'triangle':
         if (++triangles > MOST_TRIANGLES) throw new Problem(TOO_DETAILED)
-        object?.triangles.push(Number(attribute(tag!, 'v1')), Number(attribute(tag!, 'v2')), Number(attribute(tag!, 'v3')))
+        object?.triangles.push(number('v1'), number('v2'), number('v3'))
         break
-      case 'component': object?.uses.push(use(tag!)); break
-      case 'item': model.items.push(use(tag!)); break
+      case 'component': object?.uses.push(use(is)); break
+      // Slicers mark copies that were switched off.
+      case 'item': if (is.get('printable') !== '0') model.items.push(use(is)); break
     }
   }
   return model
@@ -86,10 +117,11 @@ function readModel(xml: string): Model {
 
 export function read3mf(bytes: Uint8Array): RawMesh {
   let files: Record<string, Uint8Array>
+  let unpacked = 0
   try {
     files = unzipSync(bytes, { filter: (f: { name: string; originalSize: number }) => {
       if (!f.name.endsWith('.model')) return false
-      if (f.originalSize > MOST_UNPACKED) throw new Problem(TOO_DETAILED)
+      if ((unpacked += f.originalSize) > MOST_UNPACKED) throw new Problem(TOO_DETAILED)
       return true
     } })
   } catch (e) {
@@ -112,7 +144,7 @@ export function read3mf(bytes: Uint8Array): RawMesh {
     const move = (p: number[]) => [0, 1, 2].map((k) => p[0]! * m[k]! + p[1]! * m[k + 3]! + p[2]! * m[k + 6]! + m[k + 9]!)
     const moves = [move, ...outer]
     const first = positions.length / 3
-    if ((indices.length + object.triangles.length) / 3 > MOST_TRIANGLES) throw new Problem(TOO_DETAILED)
+    if ((indices.length + object.triangles.length) / 3 > MOST_TRIANGLES || (positions.length + object.points.length) / 3 > MOST_POINTS) throw new Problem(TOO_DETAILED)
     for (let i = 0; i < object.points.length; i += 3) positions.push(...moves.reduce((p, f) => f(p), object.points.slice(i, i + 3)))
     // A mirrored copy has its triangles inside out, so turn them back.
     const [o, x, y, z] = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]].map((p) => moves.reduce((q, f) => f(q), p)) as [number[], number[], number[], number[]]

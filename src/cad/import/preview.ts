@@ -113,7 +113,7 @@ export class Preview {
     }
     this.mesh!.material = material(color, finish)
     this.mesh!.castShadow = finish !== 'acrylic'
-    this.dirty = true
+    this.mark()
   }
 
   showPieces(on: boolean): void {
@@ -171,7 +171,6 @@ export class Preview {
     this.marks = new THREE.Group()
     this.pieces = new THREE.Group()
     this.mesh = this.triangles = this.hovered = null
-    this.chosen = []
     this.features = { faces: [], holes: [] }
   }
 

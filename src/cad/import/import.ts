@@ -1,7 +1,8 @@
 // From the bytes of a CAD file to everything a part needs: weight, balance, surface, places to fix it, and collision pieces.
+import { countedWrong } from '../crossing.ts'
 import { featuresOf, type Features } from '../features.ts'
 import { loadKernel, massOf, meshOf, readStep } from '../kernel.ts'
-import { fromManifold, loadManifold, toManifold } from '../manifold.ts'
+import { countSolids, fromManifold, loadManifold, thin, toManifold } from '../manifold.ts'
 import { piecesOf, type Collision, type PieceOptions } from '../pieces.ts'
 import { Problem } from '../problem.ts'
 import { massOfMesh, type MassProperties, type TriMesh } from '../solid.ts'
@@ -44,7 +45,7 @@ const CAN_READ = 'botyard reads STEP, STL, 3MF and GLB files'
 export function kindOf(name: string, bytes: Uint8Array): Kind {
   const start = new TextDecoder('latin1').decode(bytes.subarray(0, 2000))
   if (start.startsWith('glTF')) return 'glb'
-  if (/^\s*(\/\*[\s\S]*?\*\/\s*)*ISO-10303-21\s*;/.test(start)) return 'step'
+  if (/^ISO-10303-21\s*;/.test(afterRemarks(start))) return 'step'
   const ending = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ''
   if (start.startsWith('PK') && ending !== 'stl') {
     if (ending === '3mf') return '3mf'
@@ -56,6 +57,16 @@ export function kindOf(name: string, bytes: Uint8Array): Kind {
     throw new Problem(`This has a name ending in .${ending}, but it isn’t a ${ending === '3mf' || ending === 'glb' ? ending.toUpperCase() : 'STEP'} file inside. Export it again from your CAD program`)
   }
   throw new Problem(`${CAN_READ}. Your CAD program can export one of those`)
+}
+
+/** What's left of a STEP file after any comments at the start. */
+function afterRemarks(text: string): string {
+  let left = text.trimStart()
+  while (left.startsWith('/*')) {
+    const end = left.indexOf('*/', 2)
+    left = end < 0 ? '' : left.slice(end + 2).trimStart()
+  }
+  return left
 }
 
 export async function openFile(name: string, bytes: Uint8Array, wasm: Wasm = {}): Promise<Opened> {
@@ -85,6 +96,7 @@ async function openStep(bytes: Uint8Array, wasm: Wasm): Promise<Opened> {
   }
   if (!found.solids.length) throw new Problem('This STEP file has surfaces but no solid, so it has no weight. Make it a solid in your CAD program, then export it again')
   if (found.sewn) notes.push('This file had loose surfaces, so they were joined into a solid')
+  if (found.loose > 0) notes.push(`It also has ${found.loose === 1 ? 'one loose surface that isn’t' : `${found.loose} loose surfaces that aren’t`} part of a solid. Surfaces weigh nothing, so ${found.loose === 1 ? 'it was' : 'they were'} left out`)
 
   let turned = false
   const shapes = found.solids.map((s) => {
@@ -114,21 +126,25 @@ export async function finish(opened: Opened, metresPerUnit: number, wasm: Wasm =
   const notes = [...opened.notes]
   const scaled = opened.solids.map((s) => ({ positions: Float64Array.from(s.positions, (v) => v * metresPerUnit), indices: s.indices }))
   const bodies = scaled.map((s) => toManifold(lib, s))
+  // The kernel has already checked a STEP file.
+  const wrong = opened.exact ? 0 : Math.max(...bodies.map(countedWrong))
+  if (wrong > 0.02) throw new Problem('This surface crosses itself, so there is no telling how much of it is solid. Join it into one clean solid in your CAD program')
+  if (wrong > 0.001) notes.push(`Its surface crosses itself in places, so its weight may be about ${+(wrong * 100).toPrecision(1)}% out`)
   const whole = bodies.length === 1 ? bodies[0]! : lib.Manifold.union(bodies)
   const apart = bodies.reduce((sum, b) => sum + b.volume(), 0)
   const overlaps = apart > whole.volume() * 1.0001
   if (overlaps) notes.push('Some of its solids overlapped, so they were joined and the overlap counted once')
-  const separate = whole.decompose().filter((m) => m.volume() > 0).length
+  const separate = countSolids(whole)
   if (separate > 1) notes.push(`It has ${separate} separate pieces. They will move together as one rigid part`)
 
   const surface = bodies.length === 1 ? scaled[0]! : fromManifold(whole)
   const mass = opened.exact && !overlaps ? opened.exact : massOfMesh(surface)
   const features = featuresOf(surface)
-  const collision = piecesOf(lib, whole, features, options)
   // Every part is sent to the simulator and the 3D view, so a huge surface is thinned first.
-  // That takes the roundness out of its holes, so those stay as they were found.
-  let light = whole
-  for (let slack = longest * 0.05; light.numTri() > 20_000 && slack < longest * 5; slack *= 1.6) light = light.simplify(slack)
+  // That takes the roundness out of its holes, so those stay as they were found. A rough scan needs a lot of slack.
+  const light = thin(whole, 20_000, longest * 0.05, longest * 30)
+  // Thinning a huge one takes most of the time, so that is only done once.
+  const collision = piecesOf(lib, whole.numTri() > 100_000 ? light : whole, features, options)
   return { mass, surface: light === whole ? surface : fromManifold(light), extent: opened.extent.map((v) => v * metresPerUnit) as [number, number, number], features: light === whole ? features : { ...featuresOf(fromManifold(light)), holes: features.holes }, collision, notes }
 }
 

@@ -27,6 +27,8 @@ export interface Hole {
   radius: number
   /** How far the round wall goes down. 0 if it isn't straight, as in a countersink. */
   depth: number
+  /** How far down the wall is whole all the way round. Less than `depth` where it runs into another hole. */
+  whole: number
   /** Comes out of a flat face on the other side. */
   through: boolean
 }
@@ -132,6 +134,7 @@ export function featuresOf({ positions, indices }: TriMesh): Features {
       }
       // Follow the wall for as long as it keeps to the same circle.
       const seen = new Set<number>()
+      const wallTriangles = new Set<number>()
       const wall = loop.flatMap((p, i) => neighbour(p, loop[(i + 1) % loop.length]!) ?? [])
       let low = 0
       let high = 0
@@ -141,6 +144,7 @@ export function featuresOf({ positions, indices }: TriMesh): Features {
         seen.add(t)
         const ends = edges(t).map(([p]) => at(p))
         if (!ends.every((p) => Math.abs(radiusOf(p) - r) < r * 0.01 + slack)) continue
+        wallTriangles.add(t)
         for (const p of ends) {
           const up = dot(minus(p, pos), z)
           low = Math.min(low, up)
@@ -154,7 +158,13 @@ export function featuresOf({ positions, indices }: TriMesh): Features {
       }
       const outward = wall[0] === undefined ? 0 : Math.max(...edges(wall[0]).map(([p]) => dot(minus(at(p), pos), z)))
       if (high > slack || outward > slack) continue // A post standing on the face, not a hole in it.
-      holes.push({ pos, normal: z, quat, radius: r, depth: -low, through: false })
+      let whole = -low
+      for (const t of wallTriangles) for (const [p, q] of edges(t)) {
+        const n = neighbour(p, q)
+        if (n !== undefined && (wallTriangles.has(n) || patch[n] === id)) continue
+        for (const e of [p, q]) whole = Math.min(whole, -dot(minus(at(e), pos), z))
+      }
+      holes.push({ pos, normal: z, quat, radius: r, depth: -low, whole: Math.max(0, whole), through: false })
     }
   })
   for (const a of holes) a.through = a.depth > 0 && holes.some((b) => dot(a.normal, b.normal) < -0.99 && size(minus(along(a.pos, a.normal, -a.depth), b.pos)) < slack * 10)

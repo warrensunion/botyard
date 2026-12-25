@@ -3,11 +3,11 @@ import type { OcctKernel, ShapeHandle } from '../../src/cad/kernel.ts'
 import type { TriMesh } from '../../src/cad/solid.ts'
 
 type Make = (k: OcctKernel) => ShapeHandle
-const box = (k: OcctKernel, a: [number, number, number], b: [number, number, number]) => k.makeBoxFromCorners({ x: a[0], y: a[1], z: a[2] }, { x: b[0], y: b[1], z: b[2] })
+export const box = (k: OcctKernel, a: [number, number, number], b: [number, number, number]) => k.makeBoxFromCorners({ x: a[0], y: a[1], z: a[2] }, { x: b[0], y: b[1], z: b[2] })
 /** A cylinder along z from `z`. */
-const post = (k: OcctKernel, x: number, y: number, z: number, r: number, h: number) => k.translate(k.makeCylinder(r, h), x, y, z)
+export const post = (k: OcctKernel, x: number, y: number, z: number, r: number, h: number) => k.translate(k.makeCylinder(r, h), x, y, z)
 /** Along x. */
-const bar = (k: OcctKernel, x: number, y: number, z: number, r: number, h: number) => k.transform(k.makeCylinder(r, h), [0, 0, 1, x, 1, 0, 0, y, 0, 1, 0, z])
+export const bar = (k: OcctKernel, x: number, y: number, z: number, r: number, h: number) => k.transform(k.makeCylinder(r, h), [0, 0, 1, x, 1, 0, 0, y, 0, 1, 0, z])
 
 export const plate: Make = (k) => box(k, [-30, -20, 0], [30, 20, 10])
 export const plateWithHole: Make = (k) => k.cut(plate(k), post(k, 0, 0, -1, 8, 12))

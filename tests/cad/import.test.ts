@@ -82,11 +82,22 @@ describe('weight, balance and inertia match sums done by hand to 0.1%', () => {
 })
 
 /** The same box as text, with a chance to spoil its triangles first. */
-function boxStl(spoil: (triangles: Vec3[][]) => Vec3[][] = (t) => t): Uint8Array {
-  const { positions: p, indices } = meshOf(k, cube([0, 0, 0], [30, 20, 10]))
+const boxStl = (spoil: (triangles: Vec3[][]) => Vec3[][] = (t) => t) => textStl(spoil(trianglesOf(meshOf(k, cube([0, 0, 0], [30, 20, 10])))))
+/** In millimetres. */
+function trianglesOf({ positions: p, indices }: TriMesh): Vec3[][] {
   const at = (i: number): Vec3 => [p[i * 3]! * 1000, p[i * 3 + 1]! * 1000, p[i * 3 + 2]! * 1000]
-  const triangles = Array.from({ length: indices.length / 3 }, (_, t) => [0, 1, 2].map((c) => at(indices[t * 3 + c]!)))
-  return bytesOf(`solid box\n${spoil(triangles).map((t) => `facet normal 0 0 0\nouter loop\n${t.map((v) => `vertex ${v.join(' ')}`).join('\n')}\nendloop\nendfacet`).join('\n')}\nendsolid box\n`)
+  return Array.from({ length: indices.length / 3 }, (_, t) => [0, 1, 2].map((c) => at(indices[t * 3 + c]!)))
+}
+const textStl = (triangles: Vec3[][], name = 'box') => bytesOf(`solid ${name}\n${triangles.map((t) => `facet normal 0 0 0\nouter loop\n${t.map((v) => `vertex ${v.join(' ')}`).join('\n')}\nendloop\nendfacet`).join('\n')}\nendsolid ${name}\n`)
+/** A box as twelve triangles, with its square sides split along one diagonal or the other. */
+function boxOf(a: Vec3, b: Vec3, other = false): Vec3[][] {
+  const at = (x: number, y: number, z: number): Vec3 => [x ? b[0] : a[0], y ? b[1] : a[1], z ? b[2] : a[2]]
+  const side = (p: Vec3, q: Vec3, r: Vec3, s: Vec3) => (other ? [[p, q, s], [q, r, s]] : [[p, q, r], [p, r, s]])
+  return [
+    ...side(at(0, 0, 0), at(0, 1, 0), at(1, 1, 0), at(1, 0, 0)), ...side(at(0, 0, 1), at(1, 0, 1), at(1, 1, 1), at(0, 1, 1)),
+    ...side(at(0, 0, 0), at(1, 0, 0), at(1, 0, 1), at(0, 0, 1)), ...side(at(0, 1, 0), at(0, 1, 1), at(1, 1, 1), at(1, 1, 0)),
+    ...side(at(0, 0, 0), at(0, 0, 1), at(0, 1, 1), at(0, 1, 0)), ...side(at(1, 0, 0), at(1, 1, 0), at(1, 1, 1), at(1, 0, 1)),
+  ]
 }
 /** Divides every triangle in four, so that losing one leaves a small gap and not half a side. */
 const finer = (triangles: Vec3[][]): Vec3[][] => triangles.flatMap(([a, b, c]) => {
@@ -106,11 +117,24 @@ describe('a damaged file is mended, and says how', () => {
   it('is left alone when nothing is wrong', async () => expect(await mended(boxStl())).toEqual([]))
   it('a missing triangle', async () => expect(await mended(boxStl((t) => finer(finer(t)).slice(1)))).toEqual(['Filled one small gap in the surface']))
   // Two of these four are neighbours across an edge of the box, so they leave one bent gap between them.
-  it('several missing in different places', async () => expect(await mended(boxStl((t) => finer(finer(t)).filter((_, i) => i % 48 !== 5)))).toEqual(['Filled 3 small gaps in the surface']))
+  it('several missing in different places', async () => expect(await mended(boxStl((t) => finer(finer(t)).filter((_, i) => i % 48 !== 5)))).toEqual(['Filled 3 small gaps in the surface, 2% of it']))
   it('one triangle flipped', async () => expect(await mended(boxStl((t) => t.map((x, i) => (i === 3 ? flip(x) : x))))).toEqual(['Turned round one triangle facing the wrong way']))
   it('one triangle doubled', async () => expect(await mended(boxStl((t) => [...t, t[4]!]))).toEqual(['Removed one triangle drawn more than once']))
   it('everything inside out', async () => expect(await mended(boxStl((t) => t.map(flip)))).toEqual(['The surface was inside out, so it was turned the right way']))
   it('corners a hair apart', async () => expect(await mended(boxStl((t) => t.map((x, i) => x.map(([a, b, c]) => [a + (i % 3) * 5e-6, b, c - (i % 2) * 5e-6]))))).toEqual([]))
+  it('a long gap, without taking all day', async () => {
+    // The rim of a round post, with its flat top gone.
+    const rim = 1000
+    const at = (i: number, z: number): Vec3 => [10 * Math.cos((i * 2 * Math.PI) / rim), 10 * Math.sin((i * 2 * Math.PI) / rim), z]
+    const post = Array.from({ length: rim }, (_, i) => [[at(i, 0), at(i + 1, 0), at(i + 1, 200)], [at(i, 0), at(i + 1, 200), at(i, 200)], [at(i + 1, 0), at(i, 0), [0, 0, 0]]] as Vec3[][]).flat()
+    // The last step round has to come back to the very same numbers.
+    const closed = post.map((t) => t.map((v): Vec3 => (Math.abs(v[1]) < 1e-9 && v[0] > 0 ? [10, 0, v[2]] : v)))
+    const before = process.cpuUsage().user
+    const { notes, solids } = await openFile('post.stl', textStl(closed))
+    expect((process.cpuUsage().user - before) / 1e6).toBeLessThan(3)
+    expect(notes.join()).toContain('Filled one small gap')
+    expect(massOfMesh(solids[0]!).volume / (Math.PI * 100 * 200)).toBeCloseTo(1, 4)
+  })
   it('a STEP solid inside out', async () => {
     const opened = await openFile('a.step', bytesOf(stepOf(k.reverseShape(cube([0, 0, 0], [30, 20, 10])))))
     expect((await finish(opened, 1)).mass.volume * 1e9).toBeCloseTo(6000, 6)
@@ -142,6 +166,10 @@ describe('hollows, overlaps and loose pieces are weighed properly', () => {
     expect(volume).toBe(2000)
     expect(notes.join()).toContain('2 separate pieces')
   })
+  it.each([false, true])('two boxes face to face are two solids that touch, split alike or not (%s)', async (other) => {
+    expect((await weigh(boxOf([0, 0, 0], [10, 10, 10]), boxOf([10, 0, 0], [20, 10, 10], other)))[0]).toBe(2000)
+  })
+  it('two that only share an edge', async () => expect((await weigh(boxOf([0, 0, 0], [10, 10, 10]), boxOf([10, 10, 0], [20, 20, 10])))[0]).toBe(2000))
 })
 
 describe('a file that can’t be used says why, in plain words', () => {
@@ -166,7 +194,72 @@ describe('a file that can’t be used says why, in plain words', () => {
   it('positions that aren’t numbers', async () => expect(await refused('a.stl', boxStl((t) => [[[NaN, 0, 0], [1, 0, 0], [0, 1, 0]], ...t]))).toContain('damaged'))
   it('nothing at all', async () => expect(await refused('a.stl', new Uint8Array(0))).toMatch(/not an STL|empty/))
   it('another program’s own format', async () => expect(await refused('bracket.sldprt', bytesOf('\u0000\u0001stuff'))).toContain('STEP, STL, 3MF and GLB'))
+  it('a STEP file with loose surfaces as well as a solid', async () => {
+    const extra = k.makeCompound([cube([0, 0, 0], [30, 20, 10]), k.translate(k.getSubShapes(cube([0, 0, 0], [9, 9, 9]), 'face')[0]!, 0, 0, 30)])
+    const opened = await openFile('a.step', bytesOf(stepOf(extra)))
+    expect(opened.notes.join()).toContain('one loose surface')
+    expect(opened.extent.map((v) => Math.round(v * 1000))).toEqual([30, 20, 10])
+  })
+  it('a hole that has lost its wall', async () => {
+    const plate = trianglesOf(meshOf(k, k.cut(cube([0, 0, 0], [60, 40, 6]), post([20, 15, -1], 8, 8)), 1e-5, 0.1))
+    const wall = (t: Vec3[]) => t.every((v) => Math.abs(Math.hypot(v[0] - 20, v[1] - 15) - 8) < 0.01) && new Set(t.map((v) => v[2])).size > 1
+    expect(plate.some(wall)).toBe(true)
+    expect(await refused('a.stl', textStl(plate.filter((t) => !wall(t))))).toContain('lost its wall')
+  })
+  it('a surface that crosses itself', async () => {
+    // A strip bent round until its end runs through its start, 10 mm thick. 1,200 mm³ if the crossing counts twice.
+    const left = [[0, 1], [19, 1], [19, 9], [11, 9], [11, -10]] as const
+    const right = [[0, -1], [21, -1], [21, 11], [9, 11], [9, -10]] as const
+    const wall = (a: readonly [number, number], b: readonly [number, number]): Vec3[][] => [[[...a, 0], [...b, 0], [...b, 10]], [[...a, 0], [...b, 10], [...a, 10]]]
+    const strip = [0, 1, 2, 3].flatMap((i) => [
+      ...wall(right[i]!, right[i + 1]!), ...wall(left[i + 1]!, left[i]!),
+      ...([[right[i]!, right[i + 1]!, left[i + 1]!], [right[i]!, left[i + 1]!, left[i]!]] as const).flatMap((t): Vec3[][] => [t.map(([x, y]): Vec3 => [x, y, 10]), t.map(([x, y]): Vec3 => [x, y, 0]).reverse()]),
+    ])
+    expect(await refused('a.stl', textStl([...strip, ...wall(left[0], right[0]), ...wall(right[4], left[4])]))).toContain('crosses itself')
+  })
   it('a part kilometres long', async () => expect(await refused('a.stl', boxStl(), 1000)).toContain('too big'))
+})
+
+it('reads text STLs in capitals, and whatever the part is called', async () => {
+  const capitals = bytesOf(new TextDecoder().decode(boxStl()).toUpperCase())
+  const named = textStl(trianglesOf(meshOf(k, cube([0, 0, 0], [30, 20, 10]))), 'the vertex of all facet designs')
+  for (const bytes of [capitals, named]) expect((await finish(await openFile('a.stl', bytes), 1e-3)).mass.volume * 1e9).toBeCloseTo(6000, 3)
+})
+
+it('looks past any number of comments at the start of a STEP file', async () => {
+  const before = performance.now()
+  await expect(openFile('a.step', bytesOf('/**/'.repeat(480)))).rejects.toThrow('isn’t a STEP file')
+  expect(performance.now() - before).toBeLessThan(200)
+})
+
+it('says a cloud of crumbs is one lump, in good time', async () => {
+  const crumbs = Array.from({ length: 2000 }, (_, i) => {
+    const [x, y, z] = [(i % 20) * 10, (Math.floor(i / 20) % 10) * 10, Math.floor(i / 200) * 10]
+    const [a, b, c, d]: Vec3[] = [[x, y, z], [x + 3, y, z], [x, y + 3, z], [x, y, z + 3]]
+    return [[a, c, b], [a, b, d], [b, c, d], [c, a, d]] as Vec3[][]
+  }).flat()
+  const { collision, mass, notes } = await finish(await openFile('a.stl', textStl(crumbs)), 1e-3)
+  expect(mass.volume * 1e9).toBeCloseTo(2000 * 4.5, 2)
+  expect(notes.join()).toContain('2000 separate pieces')
+  expect(collision.hulls).toHaveLength(1)
+  expect(collision.blocked * 1000).toBeGreaterThan(5)
+})
+
+it('thins a rough scan for the screen', async () => {
+  // A ball of 80,000 triangles with bumps all over.
+  const [round, up] = [200, 201]
+  const at = (i: number, j: number): Vec3 => {
+    const [a, b] = [((i % round) * 2 * Math.PI) / round, (j * Math.PI) / (up - 1)]
+    const r = 30 + (j % (up - 1) ? 0.4 * Math.sin((i % round) * 127.1 + j * 311.7) : 0)
+    return [r * Math.sin(b) * Math.cos(a), r * Math.sin(b) * Math.sin(a), r * Math.cos(b)].map((v) => +v.toFixed(9)) as Vec3
+  }
+  const ball = Array.from({ length: round * (up - 1) }, (_, n) => {
+    const [i, j] = [n % round, Math.floor(n / round)]
+    return [[at(i, j), at(i, j + 1), at(i + 1, j + 1)], [at(i, j), at(i + 1, j + 1), at(i + 1, j)]]
+  }).flat()
+  const { surface, mass } = await finish(await openFile('a.stl', textStl(ball)), 1e-3)
+  expect(surface.indices.length / 3).toBeLessThanOrEqual(20_000)
+  expect(massOfMesh(surface).volume / mass.volume).toBeCloseTo(1, 1)
 })
 
 describe('3MF and GLB', () => {
@@ -195,6 +288,41 @@ describe('3MF and GLB', () => {
     const levels = Array.from({ length: 15 }, (_, i) => `<object id="${i + 2}" type="model"><components>${`<component objectid="${i + 1}"/>`.repeat(10)}</components></object>`).join('')
     await expect(openFile('a.3mf', zip({ '3D/3dmodel.model': xml(box(), 'millimeter', '<item objectid="16"/>', levels) }))).rejects.toThrow(/triangles|damaged/)
   })
+  it('a 3MF whose supports, hidden copies and remarks are not the part', async () => {
+    const other = (type: string, id: number) => xml(box(), '', '').replace(/^.*<resources>|<\/resources>.*$/g, '').replace('id="1" type="model"', `name="a > b type='model'" type="${type}" id="${id}"`)
+    const file = zip({ '3D/3dmodel.model': xml(box(), 'millimeter', '<item objectid="1"/><item objectid="1" printable="0" transform="1 0 0 0 1 0 0 0 1 9 0 0"/><!-- <item objectid="1" transform="1 0 0 0 1 0 0 0 1 20 0 0"/> --><item objectid="2"/><item objectid="3"/>', other('support', 2) + other('solidsupport', 3)) })
+    const opened = await openFile('a.3mf', file)
+    expect((await finish(opened, 1e-3)).mass.volume * 1e9).toBeCloseTo(6, 6)
+  })
+  it('asks about a 3MF with a unit nobody has heard of', async () => {
+    expect((await openFile('a.3mf', zip({ '3D/3dmodel.model': xml(box(), 'inches', '<item objectid="1"/>') }))).metresPerUnit).toBeNull()
+  })
+  it('stops a 3MF whose files add up to far too much', async () => {
+    const big = new Uint8Array(200e6).fill(32)
+    await expect(openFile('a.3mf', zipSync({ '3D/3dmodel.model': bytesOf(xml(box(), 'millimeter', '<item objectid="1"/>')), 'a.model': big, 'b.model': big }))).rejects.toThrow('more detail')
+  })
+  it('a GLB without a list of scenes counts each part once', async () => {
+    const plain = writeGlb(box())
+    const [length, view] = [new DataView(plain.buffer).getUint32(12, true), new TextDecoder()]
+    const gltf = JSON.parse(view.decode(plain.subarray(20, 20 + length))) as { nodes: { children?: number[] }[]; scenes?: unknown; scene?: number }
+    delete gltf.scenes
+    delete gltf.scene
+    gltf.nodes.push({ children: [0] })
+    expect(massOfMesh(readGlb(glbOf(gltf, plain.subarray(20 + length)))).volume * 1e9).toBeCloseTo(6, 5)
+  })
+  it('stops a GLB that repeats its points until the memory is gone', async () => {
+    const plain = writeGlb(box())
+    const length = new DataView(plain.buffer).getUint32(12, true)
+    const gltf = JSON.parse(new TextDecoder().decode(plain.subarray(20, 20 + length))) as { nodes: object[]; scenes: { nodes: number[] }[]; accessors: object[]; meshes: { primitives: object[] }[] }
+    // A hundred thousand points for every copy, and a single triangle.
+    gltf.accessors.push({ bufferView: 0, componentType: 5121, type: 'VEC3', count: 100_000 }, { bufferView: 0, componentType: 5121, type: 'SCALAR', count: 3 })
+    gltf.meshes.push({ primitives: [{ attributes: { POSITION: gltf.accessors.length - 2 }, indices: gltf.accessors.length - 1 }] })
+    gltf.scenes[0]!.nodes = Array.from({ length: 100 }, () => gltf.nodes.push({ mesh: gltf.meshes.length - 1 }) - 1)
+    const bin = new Uint8Array(300_008)
+    new DataView(bin.buffer).setUint32(0, 300_000, true)
+    new DataView(bin.buffer).setUint32(4, 0x004e4942, true)
+    expect(() => readGlb(glbOf(gltf, bin), 500_000)).toThrow('more detail')
+  })
   it('a GLB comes back the way up it went in', async () => {
     const mesh = meshOf(k, SOLIDS[6]![1]())
     const back = readGlb(writeGlb(mesh))
@@ -212,3 +340,14 @@ describe('3MF and GLB', () => {
     await expect(openFile('a.glb', bad)).rejects.toThrow()
   })
 })
+
+/** A GLB from its description and its data, with the data's own header already on. */
+function glbOf(gltf: object, bin: Uint8Array): Uint8Array {
+  const text = JSON.stringify(gltf)
+  const json = bytesOf(text + ' '.repeat((4 - (text.length % 4)) % 4))
+  const out = new Uint8Array(20 + json.length + bin.length)
+  new Uint32Array(out.buffer, 0, 5).set([0x46546c67, 2, out.length, json.length, 0x4e4f534a])
+  out.set(json, 20)
+  out.set(bin, 20 + json.length)
+  return out
+}

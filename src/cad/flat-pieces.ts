@@ -168,34 +168,29 @@ export interface RoundHole { x: number; y: number; radius: number }
 
 /**
  * Gives each round hole a few flat sides that touch its circle from outside, so whatever fitted through it still does.
- * Holes narrower than `smallest` are filled in.
+ * Beside a thin wall a hole gets up to `finest`, to leave the wall standing. Holes narrower than `smallest` are filled in.
  */
-export function squareOff(loops: readonly P[][], sides: number, smallest: number): { loops: P[][]; open: RoundHole[]; filled: RoundHole[] } {
+export function squareOff(loops: readonly P[][], sides: number, smallest: number, finest = 24): { loops: P[][]; open: RoundHole[] } {
   const open: RoundHole[] = []
-  const filled: RoundHole[] = []
   const out = loops.flatMap((loop): P[][] => {
     const circle = areaOf(loop) < 0 ? circleThrough(loop) : null
     if (!circle) return [[...loop]]
     const { x, y, radius } = circle
-    if (radius < smallest) {
-      filled.push({ x, y, radius })
-      return []
-    }
+    if (radius < smallest) return []
     open.push({ x, y, radius })
-    // The corners stick out past the circle, so a thin wall needs more of them.
     const wall = Math.min(...loops.filter((l) => l !== loop).flatMap((l) => l.map((a, i) => {
       const e = sub(after(l, i), a)
       const s = Math.max(0, Math.min(1, ((x - a[0]) * e[0] + (y - a[1]) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1)))
       return Math.hypot(a[0] + e[0] * s - x, a[1] + e[1] * s - y)
     }))) - radius
-    const n = [sides, 8, 12, 16, 24].find((k) => k >= sides && radius / Math.cos(Math.PI / k) - radius < wall / 2) ?? 24
+    const n = [sides, 8, 12, 16, 24].find((k) => k >= sides && (k >= finest || radius / Math.cos(Math.PI / k) - radius < wall / 2)) ?? 24
     const reach = radius / Math.cos(Math.PI / n)
     return [Array.from({ length: n }, (_, k): P => {
       const turn = (-(k + 0.5) * 2 * Math.PI) / n
       return [x + reach * Math.cos(turn), y + reach * Math.sin(turn)]
     })]
   })
-  return { loops: out, open, filled }
+  return { loops: out, open }
 }
 
 /** Convex pieces that together cover the outline exactly, or null if the outline is too broken to cut up. */
