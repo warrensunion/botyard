@@ -17,7 +17,7 @@ Without the browser: `node scripts/run.ts examples/wall-stopper --serial`. Tests
 
 ## Works
 
-- Milestone 1: real avr-gcc firmware on an emulated ATmega328P, through a solved circuit, to motors in MuJoCo, with an ultrasonic sensor reporting back.
+- Milestone 1: real avr-gcc firmware on an emulated ATmega328P, through a solved circuit, to motors in MuJoCo, with an ultrasonic sensor reporting back. The wall stopper passed on **50 of 50 layouts**.
 - Milestone 2: an arm with three MG996R servos sweeps an ultrasonic sensor to find a 30 g wooden block, squeezes it, lifts it and drops it in a bin. Only friction holds it. It worked on **50 of 50 layouts**, which move the block but never turn it. Details in [the arm's results](swarm/results/03-arm-and-gripper.md).
 - Most of milestone 3: Claude Code can read a robot, write its firmware, run it and see what went wrong, through nine tools over MCP. Changed task, robot, part or goal files are never scored. Two sessions played by hand are saved. Details in [its results](swarm/results/06-ai-tools.md).
 - Brown-out: motor load sags the battery, the 5 V rail falls below 2.7 V, and the chip resets and restarts.

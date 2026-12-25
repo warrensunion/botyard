@@ -22,7 +22,9 @@ Claude played both through the real MCP server, in the session that built it. Th
 
 ## Numbers
 
-Not in yet: the wall stopper over layouts 1001 to 1050. It was waiting for another project to finish with the computer.
+The example's finished wall stopper passed on **50 of 50** layouts, 1001 to 1050, so its true rate is at least 92.9% (exact 95% interval).
+It stopped 15.2 to 17.2 cm from the wall, where 5 to 30 is allowed, and took 3.19 to 4.17 s. Scored with commit `d4e3024`, in 36 s with
+two workers, holding the heavy-job lock while other projects' programs were running. Load doesn't change the results, only how long they take.
 
 ## A real attempt
 
@@ -37,7 +39,8 @@ node src/ai/trials/attempts.ts --tries 3 --use-my-plan
   more. The script prints the real figures.
 - **Money.** It takes API keys out of the environment, and stops before the first answer unless Claude Code says no key is in use. It can't
   see whether your plan has extra usage switched on. If it does, going past your limit costs money.
-- **First,** `claude` has to be installed and logged in to the plan. It isn't on this computer's PATH; `--claude <path>` points at a copy.
+- **First,** Warren has to log in once with `claude auth login`. Checked on December 25: the copy that comes with the desktop app isn't
+  logged in by itself, and `claude` isn't on the PATH. `--claude <path>` points at a copy.
 - **Rehearsed** with the real Claude Code 2.1.355 and a pretend model on this computer (`--rehearse`, free). It got our nine tools and no
   others, and nothing from Warren's own settings.
 
