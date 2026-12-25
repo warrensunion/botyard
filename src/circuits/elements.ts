@@ -161,26 +161,45 @@ export class Winding implements Element {
 }
 
 /**
- * A winding behind its own H-bridge, as in a servo, where only the supply wires come out. The bridge switches far faster
- * than a slice, so it is averaged: the winding sees `duty` of the supply, and draws `duty` of its own current from it.
- * At zero duty the bridge shorts the winding, which brakes the motor. The bridge's own resistance is part of `ohms`.
+ * A winding behind its own H-bridge, as in a hobby servo, where only the supply wires come out. The servo's chip drives the
+ * motor in bursts that last milliseconds, while the current settles in about 0.1 ms. During a burst the whole supply is
+ * across the winding. Between bursts the bridge shorts it, which brakes the motor. `duty` is the share of time spent in
+ * bursts, and both the winding's current and the supply's are averaged over them.
+ *
+ * So braking turns the motor's energy into heat. Current only flows back into the supply if the motor outruns it.
+ * The bridge's own resistance is part of `ohms`.
  */
 export class BridgedWinding extends Winding {
   /** -1 to 1. Negative turns it backwards. */
   duty = 0
   /** True when every transistor is off, so the motor spins freely. */
   open = true
-  override stamp(m: Matrix, dt: number): void {
+  /** Amp-seconds taken from the supply since last cleared. */
+  supplied = 0
+  /** Back-EMF as the supply meets it during a burst: against it when the motor turns the way it is driven. */
+  private get facing(): number {
+    return this.duty < 0 ? -this.emf : this.emf
+  }
+  override stamp(m: Matrix): void {
     if (this.open) return
     const [plus, minus] = this.nodes as [number, number]
-    const carry = this.carry(dt)
-    const g = (1 - carry) / this.ohms
-    m.conductance(plus, minus, this.duty * this.duty * g)
-    m.current(plus, minus, this.duty * (carry * this.amps - g * this.emf))
+    const g = Math.abs(this.duty) / this.ohms
+    m.conductance(plus, minus, g)
+    m.current(plus, minus, -g * this.facing)
   }
   override commit(v: Float64Array, dt: number): void {
-    if (this.open) this.amps = 0
-    else this.settleOn(this.duty * (v[this.nodes[0]!]! - v[this.nodes[1]!]!), dt)
+    if (this.open) {
+      this.amps = 0
+      return
+    }
+    const across = v[this.nodes[0]!]! - v[this.nodes[1]!]!
+    const share = Math.abs(this.duty)
+    const burst = (across - this.facing) / this.ohms
+    const between = this.emf / this.ohms
+    this.supplied += share * burst * dt
+    const heat = this.heat + (share * burst * burst + (1 - share) * between * between) * this.ohms * dt
+    this.settleOn(this.duty * across, dt)
+    this.heat = heat
   }
 }
 

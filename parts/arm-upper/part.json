@@ -158,7 +158,7 @@
     {
       "id": "hub",
       "body": "link",
-      "kind": "horn-standard",
+      "kind": "servo-horn",
       "pos": [
         0,
         0.0238,
@@ -174,7 +174,7 @@
     {
       "id": "elbow",
       "body": "link",
-      "kind": "servo-standard",
+      "kind": "servo-mount",
       "pos": [
         0.09,
         0.0028,

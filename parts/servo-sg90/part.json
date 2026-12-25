@@ -162,7 +162,7 @@
     {
       "id": "flange",
       "body": "case",
-      "kind": "servo-micro",
+      "kind": "servo-micro-mount",
       "pos": [
         -0.0055,
         0,
@@ -178,7 +178,7 @@
     {
       "id": "horn",
       "body": "horn",
-      "kind": "horn-micro",
+      "kind": "servo-micro-horn",
       "pos": [
         0,
         0,
@@ -279,13 +279,13 @@
         "value": 0.00145,
         "source": "pulses",
         "as": "Pulse Width: 500-2400 µs",
-        "note": "Halfway"
+        "note": "Halfway. The torque sheet says 1.5 ms"
       },
       "secondsPerRadian": {
         "value": 0.00060479,
         "source": "pulses",
         "as": "500-2400 µs",
-        "note": "1900 µs for 180 degrees"
+        "note": "1900 µs for 180 degrees. The torque sheet and two other pages of this collection say 1 to 2 ms for that, so measure a real one"
       },
       "deadBand": {
         "value": 0.00001,

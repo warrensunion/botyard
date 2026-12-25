@@ -25,15 +25,15 @@ const heightOf = (sim: Simulation, body: string) => {
   return poses[sim.physics.bodies.indexOf(body) * 7 + 2]!
 }
 const lifted = (sim: Simulation) => heightOf(sim, 'block') > 0.1
-/** Sets how hard it squeezes. At full strength each jaw presses with 4.2 N, which the test below checks. */
+/** Sets how hard it squeezes. At full strength each jaw presses with 5 N, which the test below checks. */
 const strength = (part: PartFile, share: number) => {
   part.model!.params.fullPowerError!.value /= share
 }
 /**
- * At half strength (2.17 N a jaw), friction can carry 2 x 0.6 x 2.17 N = 265 g on rubber and 155 g on bare plastic.
- * 200 g sits between the two.
+ * At half strength (2.6 N a jaw), friction can carry 2 x 0.6 x 2.6 N = 318 g on rubber and 185 g on bare plastic.
+ * At a quarter it carries 165 g on rubber. The 30 g block is so light that all of these would hold it.
  */
-const HEAVY = 0.2
+const HEAVY = 0.24
 
 describe('the gripper', () => {
   it('holds a 30 g block with friction from its two jaws and nothing else', async () => {
@@ -52,22 +52,21 @@ describe('the gripper', () => {
     sim.dispose()
   })
 
-  it('squeezes about as hard as its motor, pinion and racks say it should', async () => {
+  it('squeezes as hard as its motor, pinion and racks say it should', async () => {
     const sim = await lift(0.03)
     const p = (name: string) => gripper.model!.params[name]!.value
     const ohms = p('ratedVolts') / p('stallAmps')
     const k = (p('ratedVolts') - p('noLoadAmps') * ohms) / p('noLoadSpeed')
     const efficiency = p('stallTorque') / (k * (p('stallAmps') - p('noLoadAmps')))
     const duty = (Math.abs(sim.probe('gripper.aim') - sim.probe('gripper.angle')) * (Math.PI / 180) - p('deadBand') / p('secondsPerRadian') / 2) / p('fullPowerError')
-    // The same torque pushes both racks, on a 10 mm pinion. Friction in the gears and racks can add or take away a little.
+    // The same torque pushes both racks, on a 10 mm pinion.
     const push = (efficiency * k * ((duty * 5) / ohms)) / 0.01 / 2
-    const slack = (efficiency * k * p('noLoadAmps')) / 0.01 / 2 + p('slideFriction')
     const squeeze = Math.hypot(...[0, 1, 2].map((axis) => sim.physics.contacts('block').filter((c) => c.other === 'gripper.left').reduce((sum, c) => sum + c.force[axis]!, 0)))
-    expect(Math.abs(squeeze - push)).toBeLessThan(slack + 0.1)
+    expect(Math.abs(squeeze / push - 1)).toBeLessThan(0.1)
     sim.dispose()
   })
 
-  it('at half strength, lifts 200 g with rubber jaws', async () => {
+  it('at half strength, lifts 240 g with rubber jaws', async () => {
     const sim = await lift(HEAVY, (part) => strength(part, 1 / 2))
     expect(lifted(sim)).toBe(true)
     sim.dispose()

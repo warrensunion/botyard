@@ -6,34 +6,36 @@ import { rig, supplyOf } from '../bench.ts'
 
 const est = (value: number) => ({ value, source: 'estimate', note: 'Test equipment' })
 const UP = [1, 0, 0, 0]
+/** Port kinds start with these. */
+const SIZES = ['servo', 'servo-micro']
 const stand = PartFile.parse({
   format: 'botyard.part/1', id: 'stand', name: 'Servo stand', category: 'structure', summary: 'Holds a servo upright', sources: {},
   bodies: [{ id: 'block', mass: est(5), shapes: [{ type: 'box', size: [0.08, 0.04, 0.04], pos: [0, 0, 0.02] }] }],
   ports: [{ id: 'base', body: 'block', kind: 'flat', pos: [0, 0, 0], quat: [0, 1, 0, 0] },
-    ...['standard', 'micro'].map((size) => ({ id: size, body: 'block', kind: `servo-${size}`, pos: [0, 0, 0.04], quat: UP }))],
+    ...SIZES.map((size) => ({ id: size, body: 'block', kind: `${size}-mount`, pos: [0, 0, 0.04], quat: UP }))],
 })
 /** So heavy that the servo barely moves it, so its slow speed-up shows the stall torque. */
 const INERTIA = 1
 const disc = PartFile.parse({
   format: 'botyard.part/1', id: 'disc', name: 'Heavy disc', category: 'wheel', summary: 'Load', sources: {},
   bodies: [{ id: 'disc', mass: est(20), com: [0, 0, 0], inertia: [INERTIA, INERTIA, INERTIA], shapes: [{ type: 'cylinder', radius: 0.04, length: 0.01, collide: false }] }],
-  ports: ['standard', 'micro'].map((size) => ({ id: size, body: 'disc', kind: `horn-${size}`, pos: [0, 0, 0], quat: [0, 1, 0, 0] })),
+  ports: SIZES.map((size) => ({ id: size, body: 'disc', kind: `${size}-horn`, pos: [0, 0, 0], quat: [0, 1, 0, 0] })),
 })
-/** The sketch asks for 0, 90 and 180 degrees, half a second each, over and over. */
-const start = (servo: string, size: string, volts: number, loaded: boolean) => rig({
+/** The sketch asks for 0, 90 and 180 degrees, half a second each, over and over. Without it, no pulses come. */
+const start = (servo: string, size: string, volts: number, loaded: boolean, { ohms = 1e-4, pulses = true } = {}) => rig({
   parts: { stand: 'stand', servo, supply: 'supply', logic: 'logic', uno: 'uno-r3', ...(loaded ? { disc: 'disc' } : {}) },
   mounts: [['stand.base', 'bench.top'], ['servo.flange', `stand.${size}`], ['supply.base', 'bench.top'], ['logic.base', 'bench.top'], ['uno.base', 'bench.top'], ...(loaded ? [[`disc.${size}`, 'servo.horn'] as [string, string]] : [])],
   wires: [['supply.+', 'servo.V+'], ['supply.-', 'servo.GND'], ['logic.+', 'uno.5V'], ['logic.-', 'uno.GND'], ['uno.GND2', 'servo.GND'], ['uno.D9', 'servo.SIG']],
-  extra: [stand, disc, supplyOf(volts), { ...supplyOf(5), id: 'logic' }], firmware: 'servo-angles',
+  extra: [stand, disc, supplyOf(volts, ohms), { ...supplyOf(5), id: 'logic' }], firmware: pulses ? 'servo-angles' : undefined,
 })
 const within = (actual: number, expected: number, percent: number) => expect(Math.abs(actual / expected - 1) * 100, `${actual} should be within ${percent}% of ${expected}`).toBeLessThan(percent)
 const DEGREES = 180 / Math.PI
 
 // Printed figures, written out again here so a slip in a part file shows up.
 describe.each([
-  { name: 'MG996R', part: 'servo-mg996r', size: 'standard', volts: 6, secondsPer60: 0.14, amps: 2.5, kgfCm: 11 },
-  { name: 'SG90', part: 'servo-sg90', size: 'micro', volts: 4.8, secondsPer60: 0.12, amps: 0.6, kgfCm: 1.8 },
-  { name: 'MG90S', part: 'servo-mg90s', size: 'micro', volts: 4.8, secondsPer60: 0.1, amps: 0.7, kgfCm: 1.8 },
+  { name: 'MG996R', part: 'servo-mg996r', size: 'servo', volts: 6, secondsPer60: 0.14, amps: 2.5, kgfCm: 11 },
+  { name: 'SG90', part: 'servo-sg90', size: 'servo-micro', volts: 4.8, secondsPer60: 0.12, amps: 0.6, kgfCm: 1.8 },
+  { name: 'MG90S', part: 'servo-mg90s', size: 'servo-micro', volts: 4.8, secondsPer60: 0.1, amps: 0.7, kgfCm: 1.8 },
 ])('$name at $volts V', ({ part, size, volts, secondsPer60, amps, kgfCm }) => {
   it('goes where the pulse says, at the speed on its datasheet', async () => {
     const p = (name: string) => LIBRARY.get(part)!.model!.params[name]!.value
@@ -65,10 +67,40 @@ describe.each([
   })
 })
 
-it('a servo hangs loose until the first pulse arrives', async () => {
-  const sim = await start('servo-mg996r', 'standard', 6, false)
-  sim.run(0.05)
-  expect(sim.probe('servo.amps')).toBeCloseTo(0.01, 3)
+it('a servo holds its angle against a push, but hangs loose if no pulses come', async () => {
+  const shove = async (pulses: boolean) => {
+    const sim = await start('servo-mg996r', 'servo', 6, false, { pulses })
+    // It was told to go to 90 degrees at 0.57 s, has settled there by 0.95 s, and is told to move on at 1.07 s.
+    sim.run(0.95)
+    const before = sim.probe('servo.angle')
+    for (let i = 0; i < 100; i++) {
+      sim.physics.push('servo.shaft', 0.3)
+      sim.step()
+    }
+    const turned = sim.probe('servo.angle') - before
+    sim.dispose()
+    return turned
+  }
+  expect(await shove(true)).toBeLessThan(2)
+  // 0.3 N·m less 0.08 of friction, on the motor's own inertia seen through its gears, turns it 6.8 degrees in 0.1 s.
+  expect(await shove(false)).toBeGreaterThan(5)
+})
+
+it('on a supply too weak to turn it, a servo twitches: it starts, browns out, and waits for its chip to start over', async () => {
+  // Stalled, an MG996R is 2.4 ohms. Behind 1.2 ohms, 5 V sags to 3.3 V, below the 3.5 V it needs.
+  const sim = await start('servo-mg996r', 'servo', 5, true, { ohms: 1.2 })
+  sim.run(0.1)
+  let tries = 0
+  let on = false
+  for (let i = 0; i < 300; i++) {
+    sim.step()
+    const now = sim.probe('servo.amps') > 0.5
+    if (now && !on) tries++
+    on = now
+  }
+  expect(tries).toBeGreaterThan(3)
+  expect(tries).toBeLessThan(15)
+  expect(sim.events.filter((e) => e.source === 'servo').map((e) => e.message)).toEqual(['Its supply dipped to 3.3 V, so it let go and started over'])
   sim.dispose()
 })
 
@@ -82,23 +114,28 @@ describe("three servos on the Uno's own 5 V pin, all told to move at once", () =
       extra: [stand, supplyOf(9)], firmware: 'servo-angles',
     })
     let lowest = Infinity
+    let highest = 0
     sim.run(0.06)
     sim.onSlice = () => {
       lowest = Math.min(lowest, sim.probe('uno.rail'))
+      highest = Math.max(highest, sim.probe('uno.rail'))
     }
-    sim.run(0.5)
+    // Long enough to start, stop and turn back again.
+    sim.run(1.2)
     const resets = sim.events.filter((e) => e.message.startsWith('Brown-out')).length
     sim.dispose()
-    return { lowest, resets }
+    return { lowest, highest, resets }
   }
 
   it('resets it with MG996Rs', async () => {
-    expect((await three('servo-mg996r', 'standard')).resets).toBeGreaterThan(0)
+    expect((await three('servo-mg996r', 'servo')).resets).toBeGreaterThan(0)
   })
 
   it('only sags with SG90s, to the voltage worked out by hand', async () => {
-    const { lowest, resets } = await three('servo-sg90', 'micro')
+    const { lowest, highest, resets } = await three('servo-sg90', 'servo-micro')
     expect(resets).toBe(0)
+    // Slowing down again must not pump the rail up: the braking happens inside each servo.
+    expect(highest).toBeLessThan(5.1)
     // From a standstill each motor is a 4.8 / 0.6 = 8 ohm resistor. The regulator gives 1.5 A, the Uno takes 5 V / 45 mA = 111 ohms,
     // and each servo's own chip 480 ohms. So V x (3/8 + 1/111 + 3/480) = 1.5, which is 3.84 V.
     within(lowest, 3.84, 4)

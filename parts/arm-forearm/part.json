@@ -130,7 +130,7 @@
     {
       "id": "hub",
       "body": "link",
-      "kind": "horn-standard",
+      "kind": "servo-horn",
       "pos": [
         0,
         0.0238,
@@ -146,7 +146,7 @@
     {
       "id": "tool",
       "body": "link",
-      "kind": "arm-tool",
+      "kind": "tool",
       "pos": [
         0.066,
         0,

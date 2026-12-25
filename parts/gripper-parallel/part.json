@@ -418,7 +418,7 @@
     {
       "id": "mount",
       "body": "frame",
-      "kind": "arm-tool",
+      "kind": "tool",
       "pos": [
         0,
         0,
@@ -527,9 +527,9 @@
         "note": "1900 µs for 180 degrees"
       },
       "deadBand": {
-        "value": 0.00001,
-        "source": "pulses",
-        "as": "10 µs"
+        "value": 0.000001,
+        "source": "sheet",
+        "as": "1us"
       },
       "fullPowerError": {
         "value": 0.087,

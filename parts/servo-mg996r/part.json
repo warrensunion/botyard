@@ -14,7 +14,7 @@
       "title": "Tower Pro's MG996R page",
       "url": "https://www.towerpro.com.tw/product/mg996r/",
       "accessed": "2026-12-24",
-      "note": "Its 1.4 A stall current contradicts its own torque and speed, so the stall current comes from the sheet"
+      "note": "Its 1.4 A stall current contradicts its own torque and speed, so the stall current comes from the sheet. Tower Pro's reply to a question on this page says it \"operates from 0 – 159 degrees\", which sets how far the shaft turns. The sheet says \"approximately 120 degrees (60 in each direction)\""
     }
   },
   "bodies": [
@@ -157,7 +157,7 @@
     {
       "id": "flange",
       "body": "case",
-      "kind": "servo-standard",
+      "kind": "servo-mount",
       "pos": [
         -0.01,
         0,
@@ -173,7 +173,7 @@
     {
       "id": "horn",
       "body": "horn",
-      "kind": "horn-standard",
+      "kind": "servo-horn",
       "pos": [
         0,
         0,
@@ -241,7 +241,7 @@
         "value": 0.17,
         "source": "towerpro",
         "as": "170mA",
-        "note": "No voltage given"
+        "note": "No voltage given. The sheet's \"Running Current 500 mA - 900 mA (6V)\" is taken as moving a load"
       },
       "stallAmps": {
         "value": 2.5,
@@ -276,7 +276,7 @@
       "secondsPerRadian": {
         "value": 0.0006366,
         "source": "estimate",
-        "note": "1000 µs for 90 degrees. Sellers disagree on the travel, so measure a real one"
+        "note": "1000 µs for 90 degrees, the usual for hobby servos. Tower Pro and the sheet disagree on the travel, and neither says which pulses go with it, so measure a real one"
       },
       "deadBand": {
         "value": 0.000005,

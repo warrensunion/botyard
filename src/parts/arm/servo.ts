@@ -7,6 +7,8 @@ const SHORTEST = 0.0003
 const LONGEST = 0.003
 /** With no pulse for this long, the motor is let go. Pulses normally come every 20 ms. */
 const SILENCE = 0.1
+/** After its supply dips too low, a servo's chip starts over. An estimate: no sheet gives it. */
+const RESTART = 0.02
 const DEGREES = 180 / Math.PI
 
 /**
@@ -51,8 +53,10 @@ export const servo: DeviceFactory = (ctx) => {
   let angle = 0
   let drawn = 0
   let stalledFor = 0
-  ctx.probe('amps', 'Current drawn', 'A', [0, ctx.param('stallAmps')], () => drawn)
-  ctx.probe('angle', 'Shaft angle', '°', [-90, 90], () => angle * DEGREES)
+  let lowAt = -Infinity
+  let warnedLow = false
+  ctx.probe('amps', 'Servo current', 'A', [0, ctx.param('stallAmps')], () => drawn)
+  ctx.probe('angle', 'Servo angle', '°', [-90, 90], () => angle * DEGREES)
   ctx.probe('aim', 'Angle asked for', '°', [-90, 90], () => aim * DEGREES)
 
   const joints: Record<string, JointTraits> = {
@@ -67,8 +71,19 @@ export const servo: DeviceFactory = (ctx) => {
       angle = ctx.physics.jointPosition(shaft)
       motor.emf = c.k * speed
       motor.charge = 0
+      motor.supplied = 0
       seconds = 0
-      motor.open = volts() < ctx.param('minVolts') || ctx.now - heardAt > SILENCE
+      const supply = volts()
+      if (supply < ctx.param('minVolts')) {
+        if (!motor.open && !warnedLow) {
+          warnedLow = true
+          ctx.report('warning', `Its supply dipped to ${supply.toFixed(1)} V, so it let go and started over`)
+        }
+        // It forgets where it was going, so it also waits for a fresh pulse.
+        lowAt = ctx.now
+        heardAt = -Infinity
+      }
+      motor.open = ctx.now - lowAt < RESTART || ctx.now - heardAt > SILENCE
       const error = aim - angle
       const beyond = Math.sign(error) * Math.max(0, Math.abs(error) - slack)
       motor.duty = motor.open ? 0 : Math.max(-1, Math.min(1, (beyond - damping * speed) / fullPowerError))
@@ -78,7 +93,7 @@ export const servo: DeviceFactory = (ctx) => {
     },
     endStep() {
       const amps = seconds > 0 ? motor.charge / seconds : 0
-      drawn = motor.duty * amps + (volts() / ctx.param('ratedVolts')) * ctx.param('idleAmps')
+      drawn = (seconds > 0 ? motor.supplied / seconds : 0) + (volts() / ctx.param('ratedVolts')) * ctx.param('idleAmps')
       ctx.physics.push(shaft, torqueFrom(amps, speed, seconds))
       stalledFor = Math.abs(motor.duty) > 0.95 && Math.abs(speed) < 0.05 ? stalledFor + seconds : 0
       if (stalledFor >= 1 && stalledFor - seconds < 1) {

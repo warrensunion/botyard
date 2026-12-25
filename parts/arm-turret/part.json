@@ -117,7 +117,7 @@
     {
       "id": "hub",
       "body": "frame",
-      "kind": "horn-standard",
+      "kind": "servo-horn",
       "pos": [
         0,
         0,
@@ -133,7 +133,7 @@
     {
       "id": "shoulder",
       "body": "frame",
-      "kind": "servo-standard",
+      "kind": "servo-mount",
       "pos": [
         0,
         0.0028,

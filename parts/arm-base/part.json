@@ -119,7 +119,7 @@
     {
       "id": "turntable",
       "body": "plate",
-      "kind": "servo-standard",
+      "kind": "servo-mount",
       "pos": [
         -0.01,
         0,
