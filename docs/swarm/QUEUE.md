@@ -14,7 +14,7 @@ then the rest.
 | 03 Arm and gripper | Done. [Results](results/03-arm-and-gripper.md) |
 | 04 CAD import | Next |
 | 05 Builder | Ready |
-| 06 AI tools | Built and rehearsed. A real attempt waits for Warren. [Results](results/06-ai-tools.md) |
+| 06 AI tools | Done, apart from Claude fixing a failure of its own. [Results](results/06-ai-tools.md) |
 | 07 Sensors and power | Ready |
 | 08 Shape editor | Ready |
 | 09 Chat panel | Ready |
@@ -37,4 +37,4 @@ then the rest.
 | Camera, and tasks that need vision | 03 is done, so there's something to look at |
 | Pico and Raspberry Pi | The Pico emulator's timing needs real work first. See RESEARCH.md section 3 |
 | Machines from `../innards` | After 04, which reads the files they'd come in |
-| A public demo | After milestone 3's first real attempt. Needs the in-browser compiler and the licence notes in RESEARCH.md section 6 |
+| A public demo | Needs the in-browser compiler and the licence notes in RESEARCH.md section 6 |

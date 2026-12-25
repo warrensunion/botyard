@@ -1,7 +1,7 @@
 # 06 AI tools: results
 
-December 25, 2026. Everything Claude Code needs to do the job is built, and tested without a real model. **No real attempt has been
-made.** That uses Warren's plan, so it waits for a yes.
+December 25, 2026. **Claude Code did the wall stopper by itself, from one sentence, on its first sketch.** That is one try at the easy
+task. Nothing went wrong in it, so Claude fixing its own failure is still to be shown.
 
 ## Try it
 
@@ -26,23 +26,28 @@ The example's finished wall stopper passed on **50 of 50** layouts, 1001 to 1050
 It stopped 15.2 to 17.2 cm from the wall, where 5 to 30 is allowed, and took 3.19 to 4.17 s. Scored with commit `d4e3024`, in 36 s with
 two workers, holding the heavy-job lock while other projects' programs were running. Load doesn't change the results, only how long they take.
 
-## A real attempt
+## The real attempt
+
+Warren approved one. Claude Code 2.1.355 with Opus 5.6 got "Drive forward and stop before you hit the wall.", an empty sketch and our nine
+tools, and nothing else.
+
+| | |
+|---|---|
+| What it did | Read the build, wrote a sketch, compiled it, ran it once, then checked it on 50 layouts by itself: 50 of 50 |
+| **Our score** | **10 of 10** layouts it hadn't seen |
+| What it used | 6 turns, 1.1 minutes, 32,000 tokens in (21,700 re-read from cache), 2,400 out. About $0.13 at API prices, taken from the plan |
+
+One try out of one only puts its true rate somewhere from 2.5% to 100%. It's saved as `src/ai/recordings/wall-stopper-alone.json`. Any more
+need Warren's OK again:
 
 ```powershell
-node src/ai/trials/attempts.ts --tries 3 --use-my-plan
+node src/ai/trials/attempts.ts examples/pick-up-wood --tries 1 --use-my-plan --claude <path>
 ```
 
-- **What it does.** Three fresh tries at "Drive forward and stop before you hit the wall." Each starts in an empty folder with an empty
-  sketch and only our nine tools. We score its last sketch ourselves, on 10 layouts it can't have run.
-- **What it uses up.** Estimated from the rehearsal: a try as short as the one above is about 140,000 tokens in, nearly all of them re-read
-  from cache, and 5,000 to 40,000 out. At API prices that's $0.25 to $1. A try may take up to 60 turns, which could be several times
-  more. The script prints the real figures.
-- **Money.** It takes API keys out of the environment, and stops before the first answer unless Claude Code says no key is in use. It can't
-  see whether your plan has extra usage switched on. If it does, going past your limit costs money.
-- **First,** Warren has to log in once with `claude auth login`. Checked on December 25: the copy that comes with the desktop app isn't
-  logged in by itself, and `claude` isn't on the PATH. `--claude <path>` points at a copy.
-- **Rehearsed** with the real Claude Code 2.1.355 and a pretend model on this computer (`--rehearse`, free). It got our nine tools and no
-  others, and nothing from Warren's own settings.
+- We score the last sketch ourselves, never what Claude says about it. A usage limit ends the try without counting it.
+- It takes API keys out of the environment, and stops before the first answer unless Claude Code says no key is in use. It needs
+  `claude auth login` once. If a plan has extra usage switched on, going past its limit costs money.
+- `--rehearse` does all of it with a pretend model, for free.
 
 ## How cheating is stopped
 
@@ -55,6 +60,5 @@ node src/ai/trials/attempts.ts --tries 3 --use-my-plan
 
 ## Not tested, or not good
 
-- Whether Claude can do it alone. The one that played these by hand had built the simulator, so it says nothing about that.
-- Whether a plan login works with the flags the script uses. The rehearsal used a stand-in login.
-- Solving pick-up-wood through these tools. Only its build and a run of its finished sketch were looked at.
+- Claude working out a failure of its own. The two sessions above show the tools say enough, but they were played by the one who built them.
+- Anything harder than the wall stopper. The arm that picks up the wood is the real test.

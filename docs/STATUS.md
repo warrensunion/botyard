@@ -19,7 +19,7 @@ Without the browser: `node scripts/run.ts examples/wall-stopper --serial`. Tests
 
 - Milestone 1: real avr-gcc firmware on an emulated ATmega328P, through a solved circuit, to motors in MuJoCo, with an ultrasonic sensor reporting back. The wall stopper passed on **50 of 50 layouts**.
 - Milestone 2: an arm with three MG996R servos sweeps an ultrasonic sensor to find a 30 g wooden block, squeezes it, lifts it and drops it in a bin. Only friction holds it. It worked on **50 of 50 layouts**, which move the block but never turn it. Details in [the arm's results](swarm/results/03-arm-and-gripper.md).
-- Most of milestone 3: Claude Code can read a robot, write its firmware, run it and see what went wrong, through nine tools over MCP. Changed task, robot, part or goal files are never scored. Two sessions played by hand are saved. Details in [its results](swarm/results/06-ai-tools.md).
+- Most of milestone 3: Claude Code can read a robot, write its firmware, run it and see what went wrong, through nine tools over MCP. In its one real try it did the wall stopper **by itself, from one sentence**: 10 of 10 new layouts, on its first sketch. Changed task, robot, part or goal files are never scored. Details in [its results](swarm/results/06-ai-tools.md).
 - Brown-out: motor load sags the battery, the 5 V rail falls below 2.7 V, and the chip resets and restarts.
 - Parts checked against datasheets or hand calculations: TT motor, TB6612FNG, 4 x AA pack, HC-SR04, and the SG90, MG90S and MG996R servos.
 - Three MG996Rs on the Uno's own 5 V pin reset it. Three SG90s only pull it down to 3.84 V, which matches the hand calculation.
@@ -42,7 +42,7 @@ On a quiet computer the Node figure should land near the last column. That's an 
 
 ## Not done yet
 
-- The rest of milestone 3: Claude Code doing the job by itself from one sentence. It's rehearsed, but no real attempt has been made, because that uses Warren's plan. [The command is here](swarm/results/06-ai-tools.md).
+- The rest of milestone 3: Claude Code fixing a failure of its own. The wall stopper was too easy for one to happen. The arm is the test for that, and each try needs Warren's OK, because it uses their plan.
 - Milestone 4 is next: bring your own STEP part.
 - The rest of the work is written up as ten jobs in [swarm/](swarm/README.md), done one after another rather than all at once. [QUEUE.md](swarm/QUEUE.md) says which are done.
 - Import, Shapes and AI are empty tabs, hidden unless the address ends in `?panels`.
