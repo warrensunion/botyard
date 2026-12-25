@@ -152,14 +152,18 @@ export class Session implements BenchApi {
     this.send({ type: 'rate', rate })
   }
 
-  setRobot(robot: RobotFile): void {
-    this.set({ robot })
+  setRobot(robot: RobotFile, part?: PartFile): void {
+    this.set({ robot, ...(part ? this.partsWith(part) : {}) })
     this.load(false)
   }
 
-  addPart(part: PartFile): void {
+  private partsWith(part: PartFile): Pick<State, 'custom' | 'library'> {
     const custom = [...this.state.custom.filter((p) => p.id !== part.id), part]
-    this.set({ custom, library: libraryWith(custom) })
+    return { custom, library: libraryWith(custom) }
+  }
+
+  addPart(part: PartFile): void {
+    this.set(this.partsWith(part))
     // A part already on the robot has just changed shape.
     if (Object.values(this.state.robot.parts).some((p) => p.part === part.id)) this.load(false)
   }

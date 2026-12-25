@@ -11,6 +11,14 @@ const bar = (k: OcctKernel, x: number, y: number, z: number, r: number, h: numbe
 
 export const plate: Make = (k) => box(k, [-30, -20, 0], [30, 20, 10])
 export const plateWithHole: Make = (k) => k.cut(plate(k), post(k, 0, 0, -1, 8, 12))
+/** Far more detail than 32 pieces can follow: 96 screw holes, half of them countersunk, 24 posts and four ribs. */
+export const busyPlate: Make = (k) => {
+  const grid = (nx: number, ny: number) => Array.from({ length: nx * ny }, (_, i) => [i % nx, Math.floor(i / nx)] as const)
+  const [first] = [box(k, [0, 0, 0], [240, 160, 6])]
+  const added = [...grid(6, 4).map(([i, j]) => post(k, 20 + i * 40, 20 + j * 40, 3, 5, 20)), ...[1, 3, 5, 7].map((j) => box(k, [0, j * 20 - 1.5, 3], [240, j * 20 + 1.5, 14]))]
+  const holes = grid(12, 8).flatMap(([i, j]) => [post(k, 10 + i * 20, 10 + j * 20, -2, 1.7, 10), ...(j % 2 ? [post(k, 10 + i * 20, 10 + j * 20, 4, 3.5, 10)] : [])])
+  return k.cutAll(added.reduce((all, a) => k.getSubShapes(k.fuse(all, a), 'solid')[0]!, first), holes)
+}
 export const ell: Make = (k) => k.fuse(box(k, [0, 0, 0], [40, 30, 3]), box(k, [0, 0, 0], [3, 30, 25]))
 
 const outlineOf = (k: OcctKernel, points: [number, number][]) => k.makeFace(k.makeWire(points.map(([x, y], i) => {

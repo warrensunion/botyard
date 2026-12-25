@@ -128,7 +128,7 @@ probe for every 4 ms, so a brief dip always shows on a graph. Every wire's volta
 
 Import, Shapes and AI are tabs beside the firmware. Each has a `panel.ts` that says its title and whether it's `ready`. Until it's
 ready, only `http://localhost:5173/?panels` shows it. A panel gets one thing, `bench`, defined in `src/app/panel.ts`: what's on the bench
-now, and a few ways to change it: `open` a whole setup with its compiled program, `setRobot`, `addPart`, `edit`, `upload`, `setSeed`,
+now, and a few ways to change it: `open` a whole setup with its compiled program, `setRobot` (with a new part, if it needs one), `addPart`, `edit`, `upload`, `setSeed`,
 `toggle` and `restart`. A panel loads when first opened and then stays loaded behind the other tabs.
 
 ## CAD
@@ -137,7 +137,12 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
 - `makePart` in `src/cad/make-part.ts` turns a solid into a part file. Import and the shape editor both end there, so the rest of
   botyard never sees CAD.
 - **Without `hulls`, `makePart` makes one lump with every hollow filled in.** A notch, hole or gear tooth only exists if you pass convex
-  pieces that leave it open.
+  pieces that leave it open. `piecesOf` in `src/cad/pieces.ts` makes those: 32 at most, and it says how far out they are.
+- `featuresOf` in `src/cad/features.ts` finds flat faces and round holes from triangles alone, so every kind of file works the same.
+- Import is `openFile`, then `finish` once the units are known, in `src/cad/import/import.ts`. A new worker runs them for each file and is
+  stopped after, because these files are untrusted and the kernel never gives memory back.
+- Throw `Problem` for anything the person can act on, in words they'd use. Any other error is ours, and they get a general message.
+- `src/cad/import/mount.ts` puts a part on a robot. The faces someone clicks become ports, of the same kind as what they meet.
 
 ## AI
 

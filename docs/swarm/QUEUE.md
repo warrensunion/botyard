@@ -12,11 +12,11 @@ then the rest.
 | 01 Physics | Ready |
 | 02 Chips | Ready |
 | 03 Arm and gripper | Done. [Results](results/03-arm-and-gripper.md) |
-| 04 CAD import | Next |
+| 04 CAD import | Done. [Results](results/04-cad-import.md) |
 | 05 Builder | Ready |
 | 06 AI tools | Done. [Results](results/06-ai-tools.md) |
 | 07 Sensors and power | Ready |
-| 08 Shape editor | Ready |
+| 08 Shape editor | Next |
 | 09 Chat panel | Ready |
 | 10 Red team | After the others land |
 

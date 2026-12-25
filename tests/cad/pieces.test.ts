@@ -5,7 +5,7 @@ import { loadKernel, meshOf, type OcctKernel, type ShapeHandle } from '../../src
 import { makePart } from '../../src/cad/make-part.ts'
 import { TaskFile, type PartFile, type Vec3 } from '../../src/core/format.ts'
 import { Simulation } from '../../src/sim/simulation.ts'
-import { PARTS, binaryStl, plate, plateWithHole } from './shapes.ts'
+import { PARTS, binaryStl, busyPlate, plate, plateWithHole } from './shapes.ts'
 
 let k: OcctKernel
 beforeAll(async () => {
@@ -40,6 +40,20 @@ describe('collision pieces', () => {
     const kept = (await imported(PARTS.countersunk!.make(k), 'step', { smallest: 0 })).collision
     expect(kept.filled).toEqual([])
     expect(kept.hulls.length).toBeGreaterThan(8)
+  })
+  it('gives up on detail, not on time, when a part has far too much', async () => {
+    const opened = await openFile('a.step', new TextEncoder().encode(k.exportStep(busyPlate(k))))
+    const before = process.cpuUsage()
+    const { collision, features, surface } = await finish(opened, 1)
+    const { user, system } = process.cpuUsage(before)
+    expect((user + system) / 1e6).toBeLessThan(8)
+    expect(collision.hulls.length).toBeLessThanOrEqual(32)
+    // Better than one big wrapping, which would be 17 mm out.
+    expect(collision.gap * 1000).toBeLessThan(6)
+    expect(surface.indices.length / 3).toBeLessThanOrEqual(20_000)
+    // Its surface is thinned for the screen, and its holes can still be picked: 96 below, 48 and 48 countersinks above.
+    expect(features.holes.filter((h) => h.normal[2] < -0.9)).toHaveLength(96)
+    expect(features.holes.filter((h) => h.normal[2] > 0.9 && h.radius > 0.003)).toHaveLength(48)
   })
 })
 

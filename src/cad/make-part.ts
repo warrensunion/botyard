@@ -18,6 +18,7 @@ export interface NewPart {
   simple?: z.input<typeof Shape> | null
   ports?: z.input<typeof Port>[]
   color?: string
+  finish?: Shape['finish']
   /** A GLB to draw, as a data: URL. */
   display?: string
 }
@@ -25,6 +26,7 @@ export interface NewPart {
 export function makePart(p: NewPart): PartFile {
   const density = DENSITY[p.material]
   const source = MATERIAL_SOURCES[density.source]
+  const look = { ...(p.color ? { color: p.color } : {}), ...(p.finish ? { finish: p.finish } : {}) }
   return PartFile.parse({
     format: 'botyard.part/1',
     id: p.id,
@@ -38,7 +40,7 @@ export function makePart(p: NewPart): PartFile {
       com: p.mass.com,
       inertia: p.mass.inertia.map((i) => i * density.value),
       material: p.material,
-      shapes: [p.simple ? { ...p.simple, ...(p.color ? { color: p.color } : {}) } : { type: 'mesh', hulls: p.hulls ?? [outline(p.surface)], ...(p.display ? { display: p.display } : {}), ...(p.color ? { color: p.color } : {}) }],
+      shapes: [{ ...(p.simple ?? { type: 'mesh', hulls: p.hulls ?? [outline(p.surface)], ...(p.display ? { display: p.display } : {}) }), ...look }],
     }],
     ports: p.ports ?? [],
   })

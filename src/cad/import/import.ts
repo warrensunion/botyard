@@ -126,9 +126,10 @@ export async function finish(opened: Opened, metresPerUnit: number, wasm: Wasm =
   const features = featuresOf(surface)
   const collision = piecesOf(lib, whole, features, options)
   // Every part is sent to the simulator and the 3D view, so a huge surface is thinned first.
+  // That takes the roundness out of its holes, so those stay as they were found.
   let light = whole
   for (let slack = longest * 0.05; light.numTri() > 20_000 && slack < longest * 5; slack *= 1.6) light = light.simplify(slack)
-  return { mass, surface: light === whole ? surface : fromManifold(light), extent: opened.extent.map((v) => v * metresPerUnit) as [number, number, number], features: light === whole ? features : featuresOf(fromManifold(light)), collision, notes }
+  return { mass, surface: light === whole ? surface : fromManifold(light), extent: opened.extent.map((v) => v * metresPerUnit) as [number, number, number], features: light === whole ? features : { ...featuresOf(fromManifold(light)), holes: features.holes }, collision, notes }
 }
 
 function extentOf(solids: readonly TriMesh[]): [number, number, number] {

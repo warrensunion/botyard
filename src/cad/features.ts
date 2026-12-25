@@ -29,8 +29,6 @@ export interface Hole {
   depth: number
   /** Comes out of a flat face on the other side. */
   through: boolean
-  /** Which flat face it opens onto. */
-  face: number
 }
 
 export interface Features { faces: FlatFace[]; holes: Hole[] }
@@ -120,7 +118,6 @@ export function featuresOf({ positions, indices }: TriMesh): Features {
     const [[u0, u1], [v0, v1]] = [spread(u), spread(v)]
     const h = dot(z, corners[0]!)
     const quat = turnTo(u, v, z)
-    const face = faces.length
     faces.push({ pos: along(along(along([0, 0, 0], u, (u0 + u1) / 2), v, (v0 + v1) / 2), z, h), quat, normal: z, size: [u1 - u0, v1 - v0], area: own.area, triangles: own.triangles })
 
     for (const loop of loopsIn(rim) ?? []) {
@@ -157,7 +154,7 @@ export function featuresOf({ positions, indices }: TriMesh): Features {
       }
       const outward = wall[0] === undefined ? 0 : Math.max(...edges(wall[0]).map(([p]) => dot(minus(at(p), pos), z)))
       if (high > slack || outward > slack) continue // A post standing on the face, not a hole in it.
-      holes.push({ pos, normal: z, quat, radius: r, depth: -low, through: false, face })
+      holes.push({ pos, normal: z, quat, radius: r, depth: -low, through: false })
     }
   })
   for (const a of holes) a.through = a.depth > 0 && holes.some((b) => dot(a.normal, b.normal) < -0.99 && size(minus(along(a.pos, a.normal, -a.depth), b.pos)) < slack * 10)

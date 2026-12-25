@@ -109,18 +109,20 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
   const planes = features.faces.map((f) => ({ normal: f.normal, height: dot(f.normal, mm(f.pos)) }))
     .filter((p, i, all) => !all.slice(0, i).some((q) => Math.abs(Math.abs(dot(p.normal, q.normal)) - 1) < 1e-4 && Math.abs(Math.abs(p.height) - Math.abs(q.height)) < span * 1e-4 && dot(p.normal, q.normal) * p.height * q.height >= 0))
     .slice(0, 40)
-  const cut = (lump: Lump): Lump[] | null => {
+  const cut = (lump: Lump, most: number): Lump[] | null => {
     const attempt = (candidates: typeof planes, need: number) => {
       let best: { parts: Lump[]; score: number } | null = null
       for (const { normal, height } of candidates) {
         const [above, below] = lump.solid.splitByPlane(normal, height)
-        const thin = Math.min(above.volume(), below.volume()) < lump.volume * 1e-3
-        const parts = thin ? [] : [above, below].flatMap((m) => m.decompose()).filter((m) => m.volume() > whole * 1e-6).map(measure)
+        const lost = Math.min(above.volume(), below.volume()) < lump.volume * 1e-3
+        const solids = lost ? [] : [above, below].flatMap((m) => m.decompose()).filter((m) => m.volume() > whole * 1e-6)
+        const useless = lost || solids.length > most
+        const parts = useless ? [] : solids.map(measure)
         above.delete()
         below.delete()
         // Of two cuts that do as well, take the one that leaves fewer pieces.
         const score = parts.reduce((sum, p) => sum + p.excess, 0) + parts.length * whole * 1e-3
-        if (thin || score > need || (best && score >= best.score)) for (const p of parts) p.solid.delete()
+        if (useless || score > need || (best && score >= best.score)) for (const p of parts) p.solid.delete()
         else {
           for (const p of best?.parts ?? []) p.solid.delete()
           best = { parts, score }
@@ -145,7 +147,7 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
     if (left < whole * 0.005 || (lumps.length >= ENOUGH && left < whole * 0.03)) break
     const worst = lumps.filter((l) => !l.stuck).toSorted((a, b) => b.excess - a.excess)[0]
     if (!worst || worst.excess < whole * 0.002) break
-    const parts = cut(worst)
+    const parts = cut(worst, MOST - lumps.length + 1)
     if (parts) lumps.splice(lumps.indexOf(worst), 1, ...parts)
     else worst.stuck = true
   }
@@ -154,6 +156,7 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
   let hulls: Vec3[][] = []
   let open: { at: Vec3; axis: Vec3; radius: number; length: number }[] = []
   const radii = [...new Set(features.holes.map((h) => h.radius))].sort((a, b) => a - b)
+  const outlines = lumps.map((l) => (l.axis ? outlineOf(upright(l.solid, l.axis)) : null))
   const plans = [{ sides: 8, fill: 0 }, { sides: 6, fill: 0 }, { sides: 4, fill: 0 }, ...radii.map((r) => ({ sides: 4, fill: r * 1.001 })), { sides: 4, fill: Infinity }]
   let extra: number[] = []
   for (const { sides, fill } of plans) {
@@ -161,12 +164,17 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
     open = []
     extra = []
     let tooMany = false
-    for (const lump of lumps) {
-      const slab = lump.axis && slabs(upright(lump.solid, lump.axis), sides, Math.max(fill * MM, smallest * MM / 2))
+    for (const [i, lump] of lumps.entries()) {
+      const flat = outlines[i]
+      // Every lump after this one needs a piece too.
+      const slab = flat && slabs(flat, sides, Math.max(fill * MM, smallest * MM / 2), MOST - hulls.length - (lumps.length - 1 - i))
       if (!slab) {
-        hulls.push(outline(fromManifold(lump.solid.hull())))
         // Wrapping it whole is the last resort, not the first.
-        if (lump.axis) tooMany = true
+        if (flat && fill !== Infinity) {
+          tooMany = true
+          break
+        }
+        hulls.push(outline(fromManifold(lump.solid.hull())))
         continue
       }
       const [u, v] = frame(lump.axis!)
@@ -175,8 +183,9 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
       for (const h of slab.open) open.push({ at: back([h.x, h.y], slab.low), axis: lump.axis!, radius: h.radius, length: slab.high - slab.low })
       extra.push(...slab.filled.map((h) => (h.radius * 2) / MM))
     }
-    if (hulls.length <= MOST && !tooMany) break
+    if (!tooMany) break
   }
+  // Only a part that came as more separate lumps than that.
   if (hulls.length > MOST) hulls = [outline(fromManifold(body.hull()))]
   filled.push(...extra)
 
@@ -184,29 +193,41 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
   return { simple, hulls, gap: worstGap(simple ? [depthIn(simple)] : hulls.map((h) => depthInHull(lib, h)), fromManifold(body)), filled }
 }
 
-/** One slab as flat pieces: its shadow along z, cut up. Null if that would take too many. */
-function slabs(up: Manifold, sides: number, smallest: number) {
+/** A slab's shadow along z: as it is, and with fewer and fewer points. */
+interface Outline { low: number; high: number; full: P[][]; simpler: { loops: P[][]; last: boolean }[] }
+
+function outlineOf(up: Manifold): Outline {
   const { min, max } = up.boundingBox()
   const span = Math.max(max[0] - min[0], max[1] - min[1])
   const shadow = up.project()
-  // An inside curve needs a cut at every step along it, so take coarser steps until there are few enough.
-  for (let slack = span * 1e-4; slack < span * 0.03; slack *= 1.8) {
-    const simpler = shadow.simplify(slack)
-    // Round holes are read from the full outline, because simplifying would cut across them.
-    const round = squareOff(shadow.toPolygons() as P[][], sides, smallest)
-    const plain = squareOff(simpler.toPolygons() as P[][], sides, smallest)
-    const loops = plain.open.length === round.open.length && plain.filled.length === round.filled.length ? plain.loops : round.loops
-    simpler.delete()
-    const pieces = convexPieces(loops, MOST)
-    if (!pieces) continue
-    const curved = pieces.length - round.open.length * sides
-    if (curved > ENOUGH && slack < span * 0.015) continue
-    shadow.delete()
-    up.delete()
-    return { pieces: pieces.map((p) => trim(p, CORNERS)), low: min[2], high: max[2], open: round.open, filled: round.filled }
-  }
-  shadow.delete()
   up.delete()
+  const simpler: Outline['simpler'] = []
+  let points = Infinity
+  // An inside curve needs a cut at every step along it, so there have to be coarser ones to fall back on.
+  for (let slack = span * 1e-4; slack < span * 0.03; slack *= 1.8) {
+    const less = shadow.simplify(slack)
+    const last = slack >= span * 0.015
+    if (less.numVert() < points || last) simpler.push({ loops: less.toPolygons() as P[][], last })
+    points = less.numVert()
+    less.delete()
+  }
+  const full = shadow.toPolygons() as P[][]
+  shadow.delete()
+  return { low: min[2], high: max[2], full, simpler }
+}
+
+/** One slab as flat pieces. Null if that would take too many. */
+function slabs({ low, high, full, simpler }: Outline, sides: number, smallest: number, most: number) {
+  // Round holes are read from the full outline, because simplifying would cut across them.
+  const round = squareOff(full, sides, smallest)
+  for (const { loops, last } of simpler) {
+    const plain = squareOff(loops, sides, smallest)
+    const same = plain.open.length === round.open.length && plain.filled.length === round.filled.length
+    const pieces = convexPieces(same ? plain.loops : round.loops, most)
+    if (!pieces) continue
+    if (pieces.length - round.open.length * sides > ENOUGH && !last) continue
+    return { pieces: pieces.map((p) => trim(p, CORNERS)), low, high, open: round.open, filled: round.filled }
+  }
   return null
 }
 

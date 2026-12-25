@@ -50,8 +50,8 @@ export interface BenchApi {
   readonly get: () => BenchState
   /** Clears the bench and puts this on it, at the start. */
   open(setup: Setup): void
-  /** Puts a changed robot on the bench, back at the start. */
-  setRobot(robot: RobotFile): void
+  /** Puts a changed robot on the bench, back at the start. `part` is added first, as `addPart` would. */
+  setRobot(robot: RobotFile, part?: PartFile): void
   /** Adds a part to the library, or replaces one of the person's own. Shipped parts can't be replaced. */
   addPart(part: PartFile): void
   edit(sketch: string): void
