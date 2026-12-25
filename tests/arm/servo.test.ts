@@ -98,8 +98,9 @@ it('on a supply too weak to turn it, a servo twitches: it starts, browns out, an
     if (now && !on) tries++
     on = now
   }
-  expect(tries).toBeGreaterThan(3)
-  expect(tries).toBeLessThan(15)
+  // It misses the pulse that comes while it starts over and acts on the next, so it tries every second pulse: about 40 ms apart.
+  expect(tries).toBeGreaterThanOrEqual(6)
+  expect(tries).toBeLessThanOrEqual(9)
   expect(sim.events.filter((e) => e.source === 'servo').map((e) => e.message)).toEqual(['Its supply dipped to 3.3 V, so it let go and started over'])
   sim.dispose()
 })

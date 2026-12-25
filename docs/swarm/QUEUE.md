@@ -32,6 +32,7 @@ then the rest.
 | What | Why not yet |
 |---|---|
 | Repulsors | Needs Warren to say what they mean by it. We read it as a coil against a magnet, and a ducted fan. Both are in RESEARCH.md section 4 |
+| Servo current in real bursts | Part of 07. Averaging hides brown-outs from servos that are only holding. Needs the timing of a real one, best measured |
 | Belts and gear trains | After 01 proves gears |
 | Camera, and tasks that need vision | 03 is done, so there's something to look at |
 | Pico and Raspberry Pi | The Pico emulator's timing needs real work first. See RESEARCH.md section 3 |

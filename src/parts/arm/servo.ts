@@ -37,7 +37,13 @@ export const servo: DeviceFactory = (ctx) => {
   let aim = 0
   let heardAt = -Infinity
   let roseAt = -Infinity
+  let lowAt = -Infinity
   ctx.input('SIG', () => ctx.param('signalVolts'), (high) => {
+    if (ctx.now - lowAt < RESTART) {
+      // Its chip is still starting, so it misses this pulse.
+      roseAt = -Infinity
+      return
+    }
     if (high) {
       roseAt = ctx.now
       return
@@ -53,7 +59,6 @@ export const servo: DeviceFactory = (ctx) => {
   let angle = 0
   let drawn = 0
   let stalledFor = 0
-  let lowAt = -Infinity
   let warnedLow = false
   ctx.probe('amps', 'Servo current', 'A', [0, ctx.param('stallAmps')], () => drawn)
   ctx.probe('angle', 'Servo angle', '°', [-90, 90], () => angle * DEGREES)
@@ -82,6 +87,7 @@ export const servo: DeviceFactory = (ctx) => {
         // It forgets where it was going, so it also waits for a fresh pulse.
         lowAt = ctx.now
         heardAt = -Infinity
+        roseAt = -Infinity
       }
       motor.open = ctx.now - lowAt < RESTART || ctx.now - heardAt > SILENCE
       const error = aim - angle

@@ -63,16 +63,21 @@ a cluttered table are untested.
 
 - A shape can name its own `material`, so rubber pads can sit on a printed jaw.
 - `BridgedWinding` in `src/circuits/elements.ts`: a motor behind its own bridge, where only the supply wires come out. Braking turns
-  into heat inside the servo, so it can't pump up the rail it runs from.
+  into heat inside the servo, so it no longer pumps up the rail. A load that pushes the servo faster than its supply would still can.
 - `gearTorque` is split out of the gear motor so the servo shares it.
 - The camera goes round the front of anything taller than 15 cm, and keeps it clear of the task card.
 - New port kinds: `servo-micro-mount` and `servo-micro-horn`.
 
 ## What isn't real yet
 
-- **How far an MG996R turns is disputed.** Tower Pro says 0 to 159°, their own datasheet says about 120°. This arm needs 75° either way,
-  so check a real servo before building it.
+- **How far an MG996R turns is disputed.** Tower Pro says 0 to 159°, their own datasheet says about 120°. As built here, one
+  servo turns 36° right to 75° left and the shoulder leans up to 73°, past the 60° each way of the shorter figure. No joint covers more
+  than 111° in all, so a 120° servo would still do if its horn were fitted off centre and the sketch's pulses shifted to match.
 - Real distance sensors miss an echo now and then. This one never does. The sketch copes: a test blanks every fifth ping.
+- **Brown-outs from a servo that's only holding are hidden.** It draws full current in short bursts, and we average them. By hand, one
+  MG996R holding at 40% power on the Uno's own 5 V pin would dip it to about 3.5 V in each burst. We show a steady 5 V. Starts and stalls
+  at full power are right.
+- A servo thrown into reverse at full speed draws more than its graph's top, so the line goes flat there. The number beside it is right.
 - No backlash, and no overheating.
 - How stiffly a servo holds, and how it damps itself, are estimates.
 - The sketch is told that the block is 35 mm wide. It measures where the block is, not how big.

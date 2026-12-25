@@ -124,7 +124,7 @@ export class StageScene {
     this.world.updateMatrixWorld(true)
     drawWires(assembly, byName, this.root)
     const view = `${robot.name}, ${task.id}`
-    if (view !== this.viewOf || (this.fit && !this.moved)) {
+    if (view !== this.viewOf || !this.moved) {
       this.viewOf = view
       this.moved = false
       this.lastRoot = null

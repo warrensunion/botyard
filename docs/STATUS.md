@@ -51,7 +51,8 @@ On a quiet computer the Node figure should land near the last column. That's an 
 - AA cell voltage is a straight line against charge, and motor rotor inertia and inductance are estimates. Each is marked in its part file.
 - Gear losses are judged on current averaged over 10 ms. There is no backlash, so a real arm will wobble a little more than this one.
 - How stiffly a servo holds its angle, and how it slows itself down, are estimates. No datasheet gives either.
-- How far an MG996R turns: its maker says 159°, its datasheet about 120°. We use 159°, and the arm needs 150° of it.
+- How far an MG996R turns: its maker says 159°, its datasheet about 120°. We use 159°. The arm leans past what the shorter figure allows, though refitting two horns would fix that.
+- A servo that's holding, not moving, draws its current in short bursts that we average. A weak 5 V rail would really dip in each one.
 - Servos never overheat. One that pushes at full power without moving for a second gets a warning instead.
 - The Uno's regulator limits its current but never overheats. A real one shuts down when hot.
 - How light a surface looks to a sensor comes from its drawn colour. Real sensors use infrared, where some black things are bright.

@@ -164,7 +164,8 @@ export class Winding implements Element {
  * A winding behind its own H-bridge, as in a hobby servo, where only the supply wires come out. The servo's chip drives the
  * motor in bursts that last milliseconds, while the current settles in about 0.1 ms. During a burst the whole supply is
  * across the winding. Between bursts the bridge shorts it, which brakes the motor. `duty` is the share of time spent in
- * bursts, and both the winding's current and the supply's are averaged over them.
+ * bursts, and both the winding's current and the supply's are averaged over them. That hides how far a weak supply dips during
+ * each burst, unless the motor is on full power and the burst never ends.
  *
  * So braking turns the motor's energy into heat. Current only flows back into the supply if the motor outruns it.
  * The bridge's own resistance is part of `ohms`.
