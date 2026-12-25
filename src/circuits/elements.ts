@@ -135,7 +135,7 @@ export class Winding implements Element {
    * old current survives the slice, so the end current is exact however long the slice is. Solving
    * for the end current, not the average, is what keeps diodes from ringing.
    */
-  private carry(dt: number): number {
+  protected carry(dt: number): number {
     return exp((-dt * this.ohms) / this.henries)
   }
   stamp(m: Matrix, dt: number): void {
@@ -146,14 +146,41 @@ export class Winding implements Element {
     m.current(plus, minus, carry * this.amps - g * this.emf)
   }
   commit(v: Float64Array, dt: number): void {
+    this.settleOn(v[this.nodes[0]!]! - v[this.nodes[1]!]!, dt)
+  }
+  /** Moves the current on by one slice with `across` volts over the winding. */
+  protected settleOn(across: number, dt: number): void {
     const carry = this.carry(dt)
-    const across = v[this.nodes[0]!]! - v[this.nodes[1]!]!
     const target = (across - this.emf) / this.ohms
     const start = this.amps
     this.amps = target + (start - target) * carry
     const average = target + ((start - target) * (1 - carry) * this.henries) / (this.ohms * dt)
     this.charge += average * dt
     this.heat += average * average * this.ohms * dt
+  }
+}
+
+/**
+ * A winding behind its own H-bridge, as in a servo, where only the supply wires come out. The bridge switches far faster
+ * than a slice, so it is averaged: the winding sees `duty` of the supply, and draws `duty` of its own current from it.
+ * At zero duty the bridge shorts the winding, which brakes the motor. The bridge's own resistance is part of `ohms`.
+ */
+export class BridgedWinding extends Winding {
+  /** -1 to 1. Negative turns it backwards. */
+  duty = 0
+  /** True when every transistor is off, so the motor spins freely. */
+  open = true
+  override stamp(m: Matrix, dt: number): void {
+    if (this.open) return
+    const [plus, minus] = this.nodes as [number, number]
+    const carry = this.carry(dt)
+    const g = (1 - carry) / this.ohms
+    m.conductance(plus, minus, this.duty * this.duty * g)
+    m.current(plus, minus, this.duty * (carry * this.amps - g * this.emf))
+  }
+  override commit(v: Float64Array, dt: number): void {
+    if (this.open) this.amps = 0
+    else this.settleOn(this.duty * (v[this.nodes[0]!]! - v[this.nodes[1]!]!), dt)
   }
 }
 

@@ -39,6 +39,8 @@ const shapeBase = {
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour like #8a8f98').default('#8a8f98'),
   /** Look only: matte plastic, metal, rubber, circuit board, clear acrylic. */
   finish: z.enum(['plastic', 'metal', 'rubber', 'pcb', 'acrylic']).default('plastic'),
+  /** What this shape is made of, if it differs from the rest of its body: a rubber pad on a printed finger. */
+  material: Material.optional(),
   /** False for detail that is drawn but never touches anything. On a task object it's a mark, such as tape, that sensors still see. */
   collide: z.boolean().default(true),
 }

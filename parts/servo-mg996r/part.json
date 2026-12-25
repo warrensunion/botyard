@@ -1,0 +1,313 @@
+{
+  "format": "botyard.part/1",
+  "id": "servo-mg996r",
+  "name": "MG996R servo",
+  "category": "servo",
+  "summary": "A strong metal-geared servo. Tell it an angle and it drives there and holds.",
+  "sources": {
+    "sheet": {
+      "title": "MG996R datasheet, Tower Pro, copy kept by Cornell ECE 4760",
+      "url": "https://people.ece.cornell.edu/land/courses/ece4760/FinalProjects/f2017/kmv48_rp625/kmv48_rp625/kmv48_rp625/MG996RTowerPro.pdf",
+      "accessed": "2026-12-24"
+    },
+    "towerpro": {
+      "title": "Tower Pro's MG996R page",
+      "url": "https://www.towerpro.com.tw/product/mg996r/",
+      "accessed": "2026-12-24",
+      "note": "Its 1.4 A stall current contradicts its own torque and speed, so the stall current comes from the sheet"
+    }
+  },
+  "bodies": [
+    {
+      "id": "case",
+      "mass": {
+        "value": 0.053,
+        "source": "sheet",
+        "as": "55 g",
+        "note": "Whole servo less 2 g for the horn"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.0403,
+            0.02,
+            0.0366
+          ],
+          "pos": [
+            -0.01,
+            0,
+            -0.0083
+          ],
+          "color": "#2a2c30"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0536,
+            0.018,
+            0.0025
+          ],
+          "pos": [
+            -0.01,
+            0,
+            0.00125
+          ],
+          "color": "#2a2c30"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.008,
+          "length": 0.003,
+          "pos": [
+            0,
+            0,
+            0.0115
+          ],
+          "color": "#2a2c30",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.03,
+            0.0004,
+            0.014
+          ],
+          "pos": [
+            -0.01,
+            -0.0101,
+            -0.012
+          ],
+          "color": "#6b4fa0",
+          "collide": false
+        }
+      ]
+    },
+    {
+      "id": "horn",
+      "mass": {
+        "value": 0.002,
+        "source": "estimate",
+        "note": "Plastic horn and screw"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "cylinder",
+          "radius": 0.0105,
+          "length": 0.003,
+          "pos": [
+            0,
+            0,
+            0.0195
+          ],
+          "color": "#f2f2ee"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.003,
+          "length": 0.005,
+          "pos": [
+            0,
+            0,
+            0.0155
+          ],
+          "color": "#c8a24a",
+          "finish": "metal",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.034,
+            0.007,
+            0.002
+          ],
+          "pos": [
+            0,
+            0,
+            0.0195
+          ],
+          "color": "#f2f2ee",
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": "shaft",
+      "type": "hinge",
+      "parent": "case",
+      "child": "horn",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "range": [
+        -1.3875,
+        1.3875
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "flange",
+      "body": "case",
+      "kind": "servo-standard",
+      "pos": [
+        -0.01,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "horn",
+      "body": "horn",
+      "kind": "horn-standard",
+      "pos": [
+        0,
+        0,
+        0.021
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "SIG",
+      "kind": "logic",
+      "label": "Signal (orange)",
+      "pos": [
+        -0.0301,
+        0.003,
+        -0.02
+      ]
+    },
+    {
+      "id": "V+",
+      "kind": "power",
+      "label": "Power (red)",
+      "maxVolts": {
+        "value": 7.2,
+        "source": "sheet",
+        "as": "4.8 V a 7.2 V"
+      },
+      "pos": [
+        -0.0301,
+        0,
+        -0.02
+      ]
+    },
+    {
+      "id": "GND",
+      "kind": "power",
+      "label": "Ground (brown)",
+      "pos": [
+        -0.0301,
+        -0.003,
+        -0.02
+      ]
+    }
+  ],
+  "model": {
+    "type": "servo",
+    "params": {
+      "ratedVolts": {
+        "value": 6,
+        "source": "sheet",
+        "as": "6 V"
+      },
+      "noLoadSpeed": {
+        "value": 7.48,
+        "source": "sheet",
+        "as": "0.14 s/60º (6 V)"
+      },
+      "noLoadAmps": {
+        "value": 0.17,
+        "source": "towerpro",
+        "as": "170mA",
+        "note": "No voltage given"
+      },
+      "stallAmps": {
+        "value": 2.5,
+        "source": "sheet",
+        "as": "2.5 A (6V)"
+      },
+      "stallTorque": {
+        "value": 1.0787,
+        "source": "sheet",
+        "as": "11 kgf·cm (6 V)"
+      },
+      "inductance": {
+        "value": 0.0003,
+        "source": "estimate",
+        "note": "Winding time constant of about 0.1 ms, as small motors of this size have"
+      },
+      "gearRatio": {
+        "value": 270,
+        "source": "estimate",
+        "note": "Puts the motor near 19000 rpm at full speed"
+      },
+      "rotorInertia": {
+        "value": 1.27e-7,
+        "source": "estimate",
+        "note": "A 6 g rotor 13 mm across"
+      },
+      "centrePulse": {
+        "value": 0.0015,
+        "source": "estimate",
+        "note": "The usual middle of hobby servo pulses"
+      },
+      "secondsPerRadian": {
+        "value": 0.0006366,
+        "source": "estimate",
+        "note": "1000 µs for 90 degrees. Sellers disagree on the travel, so measure a real one"
+      },
+      "deadBand": {
+        "value": 0.000005,
+        "source": "sheet",
+        "as": "5 µs"
+      },
+      "fullPowerError": {
+        "value": 0.052,
+        "source": "estimate",
+        "note": "Pushes at full power once 3 degrees off"
+      },
+      "damping": {
+        "value": 0.04,
+        "source": "estimate",
+        "note": "Seconds. Set so it settles without swinging"
+      },
+      "idleAmps": {
+        "value": 0.01,
+        "source": "towerpro",
+        "as": "10mA"
+      },
+      "minVolts": {
+        "value": 3.5,
+        "source": "estimate",
+        "note": "The sheet starts at 4.8 V and does not say where it stops working"
+      },
+      "signalVolts": {
+        "value": 2,
+        "source": "estimate",
+        "note": "Works from 3.3 V boards"
+      }
+    }
+  }
+}

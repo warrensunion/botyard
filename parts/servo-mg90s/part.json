@@ -1,0 +1,321 @@
+{
+  "format": "botyard.part/1",
+  "id": "servo-mg90s",
+  "name": "MG90S micro servo",
+  "category": "servo",
+  "summary": "An SG90 with metal gears. Same size, stronger teeth.",
+  "sources": {
+    "sheet": {
+      "title": "Tower Pro's MG90S page",
+      "url": "https://www.towerpro.com.tw/product/mg90s-3/",
+      "accessed": "2026-12-24"
+    },
+    "pulses": {
+      "title": "SG90 datasheet collection, copy kept by FriendlyWire",
+      "url": "https://www.friendlywire.com/projects/ne555-servo-safe/SG90-datasheet.pdf",
+      "accessed": "2026-12-24",
+      "note": "For the SG90. The MG90S is sold as a drop-in replacement, and its own page gives no pulse range"
+    },
+    "protosupplies": {
+      "title": "ProtoSupplies' bench figures for the MG90S",
+      "url": "https://protosupplies.com/product/servo-motor-micro-mg90s/",
+      "accessed": "2026-12-24"
+    }
+  },
+  "bodies": [
+    {
+      "id": "case",
+      "mass": {
+        "value": 0.0126,
+        "source": "sheet",
+        "as": "13.4g",
+        "note": "Whole servo less 0.8 g for the horn"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.0228,
+            0.0122,
+            0.0227
+          ],
+          "pos": [
+            -0.0055,
+            0,
+            -0.00425
+          ],
+          "color": "#27406b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.032,
+            0.0118,
+            0.0024
+          ],
+          "pos": [
+            -0.0055,
+            0,
+            0.0012
+          ],
+          "color": "#27406b"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0059,
+          "length": 0.004,
+          "pos": [
+            0,
+            0,
+            0.0091
+          ],
+          "color": "#27406b",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.018,
+            0.0003,
+            0.011
+          ],
+          "pos": [
+            -0.0055,
+            -0.00625,
+            -0.007
+          ],
+          "color": "#1c1c1c",
+          "collide": false
+        }
+      ]
+    },
+    {
+      "id": "horn",
+      "mass": {
+        "value": 0.0008,
+        "source": "estimate",
+        "note": "Plastic horn and screw"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "cylinder",
+          "radius": 0.0035,
+          "length": 0.003,
+          "pos": [
+            0,
+            0,
+            0.0143
+          ],
+          "color": "#f2f2ee"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.0023,
+          "length": 0.003,
+          "pos": [
+            0,
+            0,
+            0.0115
+          ],
+          "color": "#c8a24a",
+          "finish": "metal",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.032,
+            0.0045,
+            0.0015
+          ],
+          "pos": [
+            0,
+            0,
+            0.0148
+          ],
+          "color": "#f2f2ee",
+          "collide": false
+        }
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": "shaft",
+      "type": "hinge",
+      "parent": "case",
+      "child": "horn",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "range": [
+        -1.5708,
+        1.5708
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "flange",
+      "body": "case",
+      "kind": "servo-micro",
+      "pos": [
+        -0.0055,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "horn",
+      "body": "horn",
+      "kind": "horn-micro",
+      "pos": [
+        0,
+        0,
+        0.0158
+      ],
+      "quat": [
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "SIG",
+      "kind": "logic",
+      "label": "Signal (orange)",
+      "pos": [
+        -0.017,
+        0.0025,
+        -0.012
+      ]
+    },
+    {
+      "id": "V+",
+      "kind": "power",
+      "label": "Power (red)",
+      "maxVolts": {
+        "value": 6,
+        "source": "protosupplies",
+        "as": "4.8-6 VDC"
+      },
+      "pos": [
+        -0.017,
+        0,
+        -0.012
+      ]
+    },
+    {
+      "id": "GND",
+      "kind": "power",
+      "label": "Ground (brown)",
+      "pos": [
+        -0.017,
+        -0.0025,
+        -0.012
+      ]
+    }
+  ],
+  "model": {
+    "type": "servo",
+    "params": {
+      "ratedVolts": {
+        "value": 4.8,
+        "source": "sheet",
+        "as": "4.8V"
+      },
+      "noLoadSpeed": {
+        "value": 10.472,
+        "source": "sheet",
+        "as": "0.10sec/60degree (4.8V)"
+      },
+      "noLoadAmps": {
+        "value": 0.12,
+        "source": "protosupplies",
+        "as": "120-250mA",
+        "note": "Moving. The low end is taken as nothing attached"
+      },
+      "stallAmps": {
+        "value": 0.7,
+        "source": "protosupplies",
+        "as": "700mA (measured)",
+        "note": "No voltage given"
+      },
+      "stallTorque": {
+        "value": 0.1765,
+        "source": "sheet",
+        "as": "1.8kg/cm (4.8V)"
+      },
+      "inductance": {
+        "value": 0.0008,
+        "source": "estimate",
+        "note": "Winding time constant of about 0.1 ms, as small motors of this size have"
+      },
+      "gearRatio": {
+        "value": 240,
+        "source": "estimate",
+        "note": "Puts the motor near 20000 rpm at full speed"
+      },
+      "rotorInertia": {
+        "value": 4.5e-9,
+        "source": "estimate",
+        "note": "A 1 g rotor 6 mm across"
+      },
+      "centrePulse": {
+        "value": 0.00145,
+        "source": "pulses",
+        "as": "Pulse Width: 500-2400 µs",
+        "note": "Halfway"
+      },
+      "secondsPerRadian": {
+        "value": 0.00060479,
+        "source": "pulses",
+        "as": "500-2400 µs",
+        "note": "1900 µs for 180 degrees"
+      },
+      "deadBand": {
+        "value": 0.00001,
+        "source": "pulses",
+        "as": "10 µs"
+      },
+      "fullPowerError": {
+        "value": 0.087,
+        "source": "estimate",
+        "note": "Pushes at full power once 5 degrees off"
+      },
+      "damping": {
+        "value": 0.012,
+        "source": "estimate",
+        "note": "Seconds. Set so it settles without swinging"
+      },
+      "idleAmps": {
+        "value": 0.01,
+        "source": "protosupplies",
+        "as": "10mA (typical)"
+      },
+      "minVolts": {
+        "value": 3.5,
+        "source": "estimate",
+        "note": "Sheets start at 4.0 to 4.8 V and do not say where it stops working"
+      },
+      "signalVolts": {
+        "value": 2,
+        "source": "estimate",
+        "note": "Works from 3.3 V boards"
+      }
+    }
+  }
+}

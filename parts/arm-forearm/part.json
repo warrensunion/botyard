@@ -1,0 +1,163 @@
+{
+  "format": "botyard.part/1",
+  "id": "arm-forearm",
+  "name": "Forearm, 66 mm",
+  "category": "structure",
+  "summary": "Elbow to gripper.",
+  "sources": {},
+  "bodies": [
+    {
+      "id": "link",
+      "mass": {
+        "value": 0.0298,
+        "source": "derived",
+        "note": "Its solid shapes in PLA at 1240 kg/m³. Weigh the real print"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.046,
+            0.003,
+            0.022
+          ],
+          "pos": [
+            0.011,
+            0.0253,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.046,
+            0.003,
+            0.022
+          ],
+          "pos": [
+            0.011,
+            -0.0253,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.004,
+            0.0536,
+            0.022
+          ],
+          "pos": [
+            0.032,
+            0,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.007,
+          "length": 0.0032,
+          "pos": [
+            0,
+            0.0269,
+            0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            -0.7071067811865476,
+            0,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.007,
+          "length": 0.0064,
+          "pos": [
+            0,
+            -0.0253,
+            0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            -0.7071067811865476,
+            0,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.029,
+            0.022,
+            0.016
+          ],
+          "pos": [
+            0.0485,
+            0,
+            0
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.003,
+            0.036,
+            0.028
+          ],
+          "pos": [
+            0.0645,
+            0,
+            0
+          ],
+          "color": "#e8743b"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "hub",
+      "body": "link",
+      "kind": "horn-standard",
+      "pos": [
+        0,
+        0.0238,
+        0
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tool",
+      "body": "link",
+      "kind": "arm-tool",
+      "pos": [
+        0.066,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        0.7071067811865476,
+        0,
+        0.7071067811865476
+      ]
+    }
+  ]
+}

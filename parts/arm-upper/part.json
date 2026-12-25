@@ -1,0 +1,191 @@
+{
+  "format": "botyard.part/1",
+  "id": "arm-upper",
+  "name": "Upper arm, 100 mm",
+  "category": "structure",
+  "summary": "Shoulder to elbow. Holds the elbow servo at its far end.",
+  "sources": {},
+  "bodies": [
+    {
+      "id": "link",
+      "mass": {
+        "value": 0.0216,
+        "source": "derived",
+        "note": "Its solid shapes in PLA at 1240 kg/m³. Weigh the real print"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.046,
+            0.003,
+            0.022
+          ],
+          "pos": [
+            0.011,
+            0.0253,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.046,
+            0.003,
+            0.022
+          ],
+          "pos": [
+            0.011,
+            -0.0253,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.004,
+            0.0536,
+            0.022
+          ],
+          "pos": [
+            0.032,
+            0,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.007,
+          "length": 0.0032,
+          "pos": [
+            0,
+            0.0269,
+            0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            -0.7071067811865476,
+            0,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "cylinder",
+          "radius": 0.007,
+          "length": 0.0064,
+          "pos": [
+            0,
+            -0.0253,
+            0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "quat": [
+            0.7071067811865476,
+            -0.7071067811865476,
+            0,
+            0
+          ],
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.083,
+            0.004,
+            0.0035
+          ],
+          "pos": [
+            0.0755,
+            0.0008,
+            0.012
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.083,
+            0.004,
+            0.0035
+          ],
+          "pos": [
+            0.0755,
+            0.0008,
+            -0.012
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0358,
+            0.004,
+            0.0205
+          ],
+          "pos": [
+            0.0519,
+            0.0008,
+            0
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.032,
+            0.014,
+            0.003
+          ],
+          "pos": [
+            0.049,
+            -0.0082,
+            0
+          ],
+          "color": "#ece8df"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "hub",
+      "body": "link",
+      "kind": "horn-standard",
+      "pos": [
+        0,
+        0.0238,
+        0
+      ],
+      "quat": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "elbow",
+      "body": "link",
+      "kind": "servo-standard",
+      "pos": [
+        0.09,
+        0.0028,
+        0
+      ],
+      "quat": [
+        0.7071067811865476,
+        -0.7071067811865476,
+        0,
+        0
+      ]
+    }
+  ]
+}
