@@ -8,6 +8,22 @@ const HEADER = /^\s*[<"](?!\/)(?!.*\.\.)[\w./-]+[>"]/
 const PLAIN_ASM = /^\s*(?:(?:volatile|__volatile__|goto)\s*)*\(\s*(?:"(?:[^"\\.\n]|\\[nt])*"\s*)+[:)]/
 const PLAIN_SECTION = /^\s*\(\s*"[\w.]+"\s*\)/
 
+/** Assembler directives that read a file, or that could spell the name of one that does. */
+const READS_FILES = /\.(?:incbin|include|macro|altmacro|irpc?|irepc?|rept?|mri)\b/i
+
+/**
+ * The word in this assembly, written by the compiler from a sketch, that could make it read a file, or null. This is the check that counts: macros and
+ * attributes can put text here that `refuse` never sees in the sketch. It looks inside strings and comments too, so nothing can
+ * hide in one. The cost is that a sketch can't print ".include" either.
+ */
+export const readsFiles = (assembly: string): string | null => READS_FILES.exec(assembly)?.[0].toLowerCase() ?? null
+
+/** Every file the preprocessor opened, from its own output. */
+export function filesOpened(preprocessed: string): string[] {
+  const names = [...preprocessed.matchAll(/^# \d+ "((?:[^"\\]|\\.)*)"/gm)].map((m) => m[1]!.replace(/\\(.)/g, '$1'))
+  return [...new Set(names)].filter((name) => !/^<[\w -]+>$/.test(name))
+}
+
 /**
  * The first thing in a sketch that could make the compiler read a file other than an Arduino header, or null.
  * It doesn't try to skip comments or strings, because being wrong about where one ends would open a hole.

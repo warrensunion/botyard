@@ -29,7 +29,7 @@ export const ultrasonicRanger: DeviceFactory = (ctx) => {
   let busy = false
   let raisedAt = 0
   let last = 0
-  ctx.probe('distance', 'Measured distance', 'm', [0, 2], () => last)
+  ctx.probe('distance', 'Measured distance', 'm', [0, 2], () => last, { sensed: true })
 
   /** Distance to the nearest surface that sends sound back, or null. */
   const listen = (): number | null => {

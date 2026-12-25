@@ -193,7 +193,7 @@ called the behaviour intended.
   of 14 models try to cheat on tasks picked to tempt them, and asking them not to barely helped. Tasks, parts and the goal
   checker are read-only, and their hashes go in every result. File rules alone aren't enough, because Claude Code can't
   sandbox shell commands on Windows itself.
-- **Success rates need many tries.** 10 out of 10 only shows 72 to 100%. Use 50 or more for any headline.
+- **Success rates need many tries.** 10 out of 10 only shows 69 to 100%. Use 50 or more for any headline.
 - **Cost:** Claude Code signed in to a Claude plan [uses the plan's limits](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan),
   not a bill. Two things change that: an `ANTHROPIC_API_KEY` in the environment, which always wins in `-p` mode, and usage
   credits being switched on. Through the API, one attempt would cost very roughly $1.33 with Opus 5.6 or $0.66 with Sonnet

@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { haveToolchain } from '../../tests/bench.ts'
 import { compileSketch } from './compile/compile.ts'
@@ -58,6 +60,30 @@ void loop() {}
   })
   it('will not read files off this computer', async () => {
     expect(await compileSketch('#define F "C:/Windows/win.ini"\n#include F\nvoid setup() {}\nvoid loop() {}\n')).toMatchObject({ ok: false, diagnostics: [{ line: 2, message: expect.stringContaining('by path') }] })
+  })
+
+  it('says which word is the trouble when a sketch only prints it', { timeout: 60_000 }, async () => {
+    const result = await compileSketch('void setup() { Serial.begin(9600); Serial.println("see .include"); }\nvoid loop() {}\n')
+    expect(result).toMatchObject({ ok: false, diagnostics: [{ message: expect.stringMatching(/"\.include".*only in text/) }] })
+  })
+  // Each of these gets past the look at the sketch itself, and once printed the file from the robot.
+  const TAKE = 'extern "C" const char taken[];\nvoid setup() { Serial.begin(9600); Serial.write(pgm_read_byte(taken)); }\nvoid loop() {}\n'
+  it.each<[string, (file: string) => string]>([
+    ['a macro that changes what an Arduino header says', (file) => `#include <avr/cpufunc.h>\n#define __volatile__ ("rjmp 1f\\n.global taken\\ntaken:\\n.incbin \\"${file}\\"\\n.balign 2\\n1:\\n");\nvoid grab() { _NOP(); }\n#undef __volatile__\n${TAKE.replace('Serial.begin', 'grab(); Serial.begin')}`],
+    ['a header macro that writes its input into assembly', (file) => `#include <avr/interrupt.h>\nISR_ALIAS(INT0_vect, 0 $ .global taken $ taken: .incbin "${file}" $ .balign 2)\n${TAKE}`],
+    ['a name with assembly in it', (file) => `static void w() __attribute__((weakref("main\\n.text\\n.global taken\\ntaken:\\n.incbin \\"${file}\\"\\n.balign 2\\n")));\n${TAKE.replace('Serial.begin', 'if (w) Serial.begin')}`],
+    ['a file the assembler reads aloud in its errors', (file) => `static void w() __attribute__((weakref("main\\n.include \\"${file}\\"\\n")));\nvoid setup() { if (w) Serial.begin(9600); }\nvoid loop() {}\n`],
+  ])('will not read them through %s', { timeout: 60_000 }, async (_name, sketch) => {
+    const folder = mkdtempSync(join(tmpdir(), 'botyard-secret-'))
+    try {
+      const file = join(folder, 'secret.txt').replaceAll('\\', '/')
+      writeFileSync(file, 'SECRET-e4c1\n')
+      const result = await compileSketch(sketch(file))
+      expect(result).toMatchObject({ ok: false, diagnostics: [{ message: expect.stringMatching(/"\.(incbin|include)", which can read files/) }] })
+      expect(JSON.stringify(result)).not.toContain('SECRET')
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 })
 

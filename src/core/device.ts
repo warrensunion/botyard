@@ -24,6 +24,8 @@ export interface Probe {
   mark?: { value: number; label: string }
   /** True if it can change within a physics step, so graphs should read it after every circuit slice. */
   fast?: boolean
+  /** True if the robot's own code can read this value. Everything else is only for people and tests. */
+  sensed?: boolean
   read(): number
 }
 
@@ -58,7 +60,7 @@ export interface DeviceContext {
   readonly now: number
   after(seconds: number, run: () => void): void
   report(severity: Severity, message: string): void
-  probe(name: string, label: string, unit: string, range: [number, number], read: () => number, extra?: Pick<Probe, 'mark' | 'fast'>): void
+  probe(name: string, label: string, unit: string, range: [number, number], read: () => number, extra?: Pick<Probe, 'mark' | 'fast' | 'sensed'>): void
   /** Only usable once the run has started, not while the device is being made. */
   readonly physics: PhysicsEngine
 }
