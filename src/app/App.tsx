@@ -156,7 +156,7 @@ function Transport({ session, state }: { session: Session; state: State }) {
       <p className={behind ? 'speed behind' : 'speed'} title="Simulated seconds per real second. If this computer can't keep up, time slows down. Nothing is skipped.">
         {speed === null ? '' : behind ? `Running at ${speed.toFixed(2)}×, as fast as this computer can` : rate === 1 ? 'Real time' : `${speed.toFixed(2)}×`}
       </p>
-      <label className="seed" title="Moves the robot and the wall a little. 0 is the standard layout.">
+      <label className="seed" title="Shifts where things start. 0 is the standard layout.">
         Layout
         <input type="number" min={0} max={999} value={seed} onChange={(e) => session.setSeed(e.target.valueAsNumber)} />
       </label>

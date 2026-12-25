@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Circuit } from './solver.ts'
-import { Capacitor, Junction, Regulator, Resistor, Source, Switch, Winding } from './elements.ts'
+import { BridgedWinding, Capacitor, Junction, Regulator, Resistor, Source, Switch, Winding } from './elements.ts'
 
 const run = (c: Circuit, seconds: number, dt: number) => { for (let i = 0; i < Math.round(seconds / dt); i++) c.advance(dt) }
 
@@ -47,6 +47,40 @@ describe('circuit solver against hand calculations', () => {
     const c = new Circuit(2, [new Source(1, 0, 6, 1e-3), w], [0])
     run(c, 0.02, 1e-4)
     expect(w.amps).toBeCloseTo(0.5, 3)
+  })
+
+  // 6 V behind 0.5 ohm, driving a 4 ohm winding.
+  const bridge = (duty: number, emf: number) => {
+    const [source, w] = [new Source(1, 0, 6, 0.5), new BridgedWinding(1, 0, 4, 4e-4)]
+    Object.assign(w, { duty, emf, open: false })
+    const c = new Circuit(2, [source, w], [0])
+    run(c, 0.01, 1e-4)
+    Object.assign(w, { supplied: 0, charge: 0, heat: 0 })
+    run(c, 0.01, 1e-4)
+    return { volts: c.v[1]!, supply: w.supplied / 0.01, winding: w.charge / 0.01, heat: w.heat / 0.01 }
+  }
+
+  it('drives a bridged winding in bursts: at 40% it takes 40% of the stall current, with the winding averaging the same', () => {
+    // V = 6 - 0.5 I and I = 0.4 V / 4, so I = 0.5714 A.
+    const { supply, winding } = bridge(0.4, 0)
+    expect(supply).toBeCloseTo(0.5714, 3)
+    expect(winding).toBeCloseTo(0.5714, 3)
+  })
+
+  it('is an ordinary motor at full duty', () => {
+    const { supply, winding } = bridge(1, 1.5)
+    expect(supply).toBeCloseTo(1, 4)
+    expect(winding).toBeCloseTo(1, 4)
+  })
+
+  it('brakes a bridged winding without pushing current back into the supply, and accounts for every watt', () => {
+    for (const [duty, emf] of [[0.1, 4], [-0.1, -4], [-0.5, 4], [0, 3], [0.7, 2]] as const) {
+      const { volts, supply, winding, heat } = bridge(duty, emf)
+      expect(supply).toBeGreaterThanOrEqual(0)
+      expect(volts * supply).toBeCloseTo(emf * winding + heat, 6)
+    }
+    // Turning at 4 V with a 10% push forwards, the winding's current runs backwards. That is the braking.
+    expect(bridge(0.1, 4).winding).toBeLessThan(-0.8)
   })
 
   it('drops the threshold across a junction one way and blocks the other', () => {

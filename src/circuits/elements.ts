@@ -135,7 +135,7 @@ export class Winding implements Element {
    * old current survives the slice, so the end current is exact however long the slice is. Solving
    * for the end current, not the average, is what keeps diodes from ringing.
    */
-  private carry(dt: number): number {
+  protected carry(dt: number): number {
     return exp((-dt * this.ohms) / this.henries)
   }
   stamp(m: Matrix, dt: number): void {
@@ -146,14 +146,61 @@ export class Winding implements Element {
     m.current(plus, minus, carry * this.amps - g * this.emf)
   }
   commit(v: Float64Array, dt: number): void {
+    this.settleOn(v[this.nodes[0]!]! - v[this.nodes[1]!]!, dt)
+  }
+  /** Moves the current on by one slice with `across` volts over the winding. */
+  protected settleOn(across: number, dt: number): void {
     const carry = this.carry(dt)
-    const across = v[this.nodes[0]!]! - v[this.nodes[1]!]!
     const target = (across - this.emf) / this.ohms
     const start = this.amps
     this.amps = target + (start - target) * carry
     const average = target + ((start - target) * (1 - carry) * this.henries) / (this.ohms * dt)
     this.charge += average * dt
     this.heat += average * average * this.ohms * dt
+  }
+}
+
+/**
+ * A winding behind its own H-bridge, as in a hobby servo, where only the supply wires come out. The servo's chip drives the
+ * motor in bursts that last milliseconds, while the current settles in about 0.1 ms. During a burst the whole supply is
+ * across the winding. Between bursts the bridge shorts it, which brakes the motor. `duty` is the share of time spent in
+ * bursts, and both the winding's current and the supply's are averaged over them. That hides how far a weak supply dips during
+ * each burst, unless the motor is on full power and the burst never ends.
+ *
+ * So braking turns the motor's energy into heat. Current only flows back into the supply if the motor outruns it.
+ * The bridge's own resistance is part of `ohms`.
+ */
+export class BridgedWinding extends Winding {
+  /** -1 to 1. Negative turns it backwards. */
+  duty = 0
+  /** True when every transistor is off, so the motor spins freely. */
+  open = true
+  /** Amp-seconds taken from the supply since last cleared. */
+  supplied = 0
+  /** Back-EMF as the supply meets it during a burst: against it when the motor turns the way it is driven. */
+  private get facing(): number {
+    return this.duty < 0 ? -this.emf : this.emf
+  }
+  override stamp(m: Matrix): void {
+    if (this.open) return
+    const [plus, minus] = this.nodes as [number, number]
+    const g = Math.abs(this.duty) / this.ohms
+    m.conductance(plus, minus, g)
+    m.current(plus, minus, -g * this.facing)
+  }
+  override commit(v: Float64Array, dt: number): void {
+    if (this.open) {
+      this.amps = 0
+      return
+    }
+    const across = v[this.nodes[0]!]! - v[this.nodes[1]!]!
+    const share = Math.abs(this.duty)
+    const burst = (across - this.facing) / this.ohms
+    const between = this.emf / this.ohms
+    this.supplied += share * burst * dt
+    const heat = this.heat + (share * burst * burst + (1 - share) * between * between) * this.ohms * dt
+    this.settleOn(this.duty * across, dt)
+    this.heat = heat
   }
 }
 

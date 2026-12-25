@@ -1,0 +1,166 @@
+{
+  "format": "botyard.part/1",
+  "id": "arm-turret",
+  "name": "Arm turret",
+  "category": "structure",
+  "summary": "Turns with the base servo. Holds the shoulder servo on its side, and a sensor in front.",
+  "sources": {},
+  "bodies": [
+    {
+      "id": "frame",
+      "mass": {
+        "value": 0.026,
+        "source": "derived",
+        "note": "Its solid shapes in PLA at 1240 kg/m³. Weigh the real print"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "cylinder",
+          "radius": 0.03,
+          "length": 0.004,
+          "pos": [
+            0,
+            0,
+            0.002
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0035,
+            0.004,
+            0.058
+          ],
+          "pos": [
+            0.012,
+            0.0008,
+            0.033
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0035,
+            0.004,
+            0.058
+          ],
+          "pos": [
+            -0.012,
+            0.0008,
+            0.033
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0205,
+            0.004,
+            0.0088
+          ],
+          "pos": [
+            0,
+            0.0008,
+            0.0084
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.003,
+            0.016,
+            0.02
+          ],
+          "pos": [
+            0.012,
+            -0.0092,
+            0.014
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.003,
+            0.016,
+            0.02
+          ],
+          "pos": [
+            -0.012,
+            -0.0092,
+            0.014
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.003,
+            0.045,
+            0.04
+          ],
+          "pos": [
+            0.0225,
+            0,
+            -0.018
+          ],
+          "color": "#e8743b"
+        }
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "id": "hub",
+      "body": "frame",
+      "kind": "servo-horn",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "shoulder",
+      "body": "frame",
+      "kind": "servo-mount",
+      "pos": [
+        0,
+        0.0028,
+        0.033
+      ],
+      "quat": [
+        0.5,
+        -0.5,
+        -0.5,
+        -0.5
+      ]
+    },
+    {
+      "id": "sensor",
+      "body": "frame",
+      "kind": "flat-edge",
+      "pos": [
+        0.024,
+        0,
+        -0.027
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        0.7071067811865476,
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,566 @@
+{
+  "format": "botyard.part/1",
+  "id": "gripper-parallel",
+  "name": "Parallel gripper",
+  "category": "gripper",
+  "summary": "Two rubber-faced jaws on racks, driven by an MG90S through one pinion. Opens 0.6 to 63 mm. A longer pulse opens it.",
+  "sources": {
+    "sheet": {
+      "title": "Tower Pro's MG90S page",
+      "url": "https://www.towerpro.com.tw/product/mg90s-3/",
+      "accessed": "2026-12-24"
+    },
+    "pulses": {
+      "title": "SG90 datasheet collection, copy kept by FriendlyWire",
+      "url": "https://www.friendlywire.com/projects/ne555-servo-safe/SG90-datasheet.pdf",
+      "accessed": "2026-12-24",
+      "note": "For the SG90. The MG90S is sold as a drop-in replacement, and its own page gives no pulse range"
+    },
+    "protosupplies": {
+      "title": "ProtoSupplies' bench figures for the MG90S",
+      "url": "https://protosupplies.com/product/servo-motor-micro-mg90s/",
+      "accessed": "2026-12-24"
+    }
+  },
+  "bodies": [
+    {
+      "id": "frame",
+      "mass": {
+        "value": 0.0348,
+        "source": "derived",
+        "note": "Its solid shapes in PLA at 1240 kg/m³, plus the MG90S. Weigh the real print"
+      },
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.004,
+            0.044,
+            0.03
+          ],
+          "pos": [
+            0.002,
+            0,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.03,
+            0.07,
+            0.003
+          ],
+          "pos": [
+            0.019,
+            0,
+            0.0105
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.03,
+            0.07,
+            0.003
+          ],
+          "pos": [
+            0.019,
+            0,
+            -0.0105
+          ],
+          "color": "#ece8df"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0228,
+            0.0122,
+            0.0227
+          ],
+          "pos": [
+            0.0245,
+            0,
+            0.02335
+          ],
+          "color": "#27406b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.032,
+            0.0118,
+            0.0024
+          ],
+          "pos": [
+            0.0245,
+            0,
+            0.02075
+          ],
+          "color": "#27406b",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.018,
+            0.0003,
+            0.011
+          ],
+          "pos": [
+            0.0245,
+            -0.00625,
+            0.026
+          ],
+          "color": "#1c1c1c",
+          "collide": false
+        }
+      ]
+    },
+    {
+      "id": "pinion",
+      "mass": {
+        "value": 0.001,
+        "source": "estimate",
+        "note": "Printed gear and horn"
+      },
+      "com": [
+        0.019,
+        0,
+        0
+      ],
+      "inertia": [
+        3e-8,
+        3e-8,
+        5e-8
+      ],
+      "shapes": [
+        {
+          "type": "cylinder",
+          "radius": 0.01,
+          "length": 0.008,
+          "pos": [
+            0.019,
+            0,
+            0
+          ],
+          "color": "#c8a24a",
+          "finish": "metal",
+          "collide": false
+        }
+      ]
+    },
+    {
+      "id": "left",
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.004,
+            0.06,
+            0.008
+          ],
+          "pos": [
+            0.0065,
+            0.008,
+            0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0345,
+            0.005,
+            0.008
+          ],
+          "pos": [
+            0.02375,
+            0.0355,
+            0
+          ],
+          "color": "#e8743b",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.008,
+            0.02,
+            0.016
+          ],
+          "pos": [
+            0.041,
+            0.028,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.06,
+            0.005,
+            0.016
+          ],
+          "pos": [
+            0.068,
+            0.0205,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.024,
+            0.002,
+            0.006
+          ],
+          "pos": [
+            0.084,
+            0.017,
+            0.005
+          ],
+          "color": "#26282c",
+          "finish": "rubber",
+          "material": "rubber"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.024,
+            0.002,
+            0.006
+          ],
+          "pos": [
+            0.084,
+            0.017,
+            -0.005
+          ],
+          "color": "#26282c",
+          "finish": "rubber",
+          "material": "rubber"
+        }
+      ],
+      "mass": {
+        "value": 0.0138,
+        "source": "derived",
+        "note": "Its solid shapes in PLA at 1240 kg/m³, plus 4 g for the rack. Weigh the real print"
+      }
+    },
+    {
+      "id": "right",
+      "material": "pla",
+      "shapes": [
+        {
+          "type": "box",
+          "size": [
+            0.004,
+            0.06,
+            0.008
+          ],
+          "pos": [
+            0.0315,
+            -0.008,
+            0
+          ],
+          "color": "#c9ccd1",
+          "finish": "metal",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.0095,
+            0.005,
+            0.008
+          ],
+          "pos": [
+            0.03625,
+            -0.0355,
+            0
+          ],
+          "color": "#e8743b",
+          "collide": false
+        },
+        {
+          "type": "box",
+          "size": [
+            0.008,
+            0.02,
+            0.016
+          ],
+          "pos": [
+            0.041,
+            -0.028,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.06,
+            0.005,
+            0.016
+          ],
+          "pos": [
+            0.068,
+            -0.0205,
+            0
+          ],
+          "color": "#e8743b"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.024,
+            0.002,
+            0.006
+          ],
+          "pos": [
+            0.084,
+            -0.017,
+            0.005
+          ],
+          "color": "#26282c",
+          "finish": "rubber",
+          "material": "rubber"
+        },
+        {
+          "type": "box",
+          "size": [
+            0.024,
+            0.002,
+            0.006
+          ],
+          "pos": [
+            0.084,
+            -0.017,
+            -0.005
+          ],
+          "color": "#26282c",
+          "finish": "rubber",
+          "material": "rubber"
+        }
+      ],
+      "mass": {
+        "value": 0.0138,
+        "source": "derived",
+        "note": "Its solid shapes in PLA at 1240 kg/m³, plus 4 g for the rack. Weigh the real print"
+      }
+    }
+  ],
+  "joints": [
+    {
+      "id": "shaft",
+      "type": "hinge",
+      "parent": "frame",
+      "child": "pinion",
+      "pos": [
+        0.019,
+        0,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ],
+      "range": [
+        -1.5708,
+        1.5708
+      ]
+    },
+    {
+      "id": "left",
+      "type": "slide",
+      "parent": "frame",
+      "child": "left",
+      "axis": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "right",
+      "type": "slide",
+      "parent": "frame",
+      "child": "right",
+      "axis": [
+        0,
+        -1,
+        0
+      ]
+    }
+  ],
+  "gears": [
+    {
+      "joint": "left",
+      "follows": "shaft",
+      "ratio": 0.01
+    },
+    {
+      "joint": "right",
+      "follows": "shaft",
+      "ratio": 0.01
+    }
+  ],
+  "ports": [
+    {
+      "id": "mount",
+      "body": "frame",
+      "kind": "tool",
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "quat": [
+        0.7071067811865476,
+        0,
+        -0.7071067811865476,
+        0
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "SIG",
+      "kind": "logic",
+      "label": "Signal (orange)",
+      "pos": [
+        0.008,
+        0.0025,
+        0.028
+      ]
+    },
+    {
+      "id": "V+",
+      "kind": "power",
+      "label": "Power (red)",
+      "maxVolts": {
+        "value": 6,
+        "source": "protosupplies",
+        "as": "4.8-6 VDC"
+      },
+      "pos": [
+        0.008,
+        0,
+        0.028
+      ]
+    },
+    {
+      "id": "GND",
+      "kind": "power",
+      "label": "Ground (brown)",
+      "pos": [
+        0.008,
+        -0.0025,
+        0.028
+      ]
+    }
+  ],
+  "model": {
+    "type": "servo",
+    "params": {
+      "ratedVolts": {
+        "value": 4.8,
+        "source": "sheet",
+        "as": "4.8V"
+      },
+      "noLoadSpeed": {
+        "value": 10.472,
+        "source": "sheet",
+        "as": "0.10sec/60degree (4.8V)"
+      },
+      "noLoadAmps": {
+        "value": 0.12,
+        "source": "protosupplies",
+        "as": "120-250mA",
+        "note": "Moving. The low end is taken as nothing attached"
+      },
+      "stallAmps": {
+        "value": 0.7,
+        "source": "protosupplies",
+        "as": "700mA (measured)",
+        "note": "No voltage given"
+      },
+      "stallTorque": {
+        "value": 0.1765,
+        "source": "sheet",
+        "as": "1.8kg/cm (4.8V)"
+      },
+      "inductance": {
+        "value": 0.0008,
+        "source": "estimate",
+        "note": "Winding time constant of about 0.1 ms, as small motors of this size have"
+      },
+      "gearRatio": {
+        "value": 240,
+        "source": "estimate",
+        "note": "Puts the motor near 20000 rpm at full speed"
+      },
+      "rotorInertia": {
+        "value": 4.5e-9,
+        "source": "estimate",
+        "note": "A 1 g rotor 6 mm across"
+      },
+      "centrePulse": {
+        "value": 0.00145,
+        "source": "pulses",
+        "as": "Pulse Width: 500-2400 µs",
+        "note": "Halfway"
+      },
+      "secondsPerRadian": {
+        "value": 0.00060479,
+        "source": "pulses",
+        "as": "500-2400 µs",
+        "note": "1900 µs for 180 degrees"
+      },
+      "deadBand": {
+        "value": 0.000001,
+        "source": "sheet",
+        "as": "1us"
+      },
+      "fullPowerError": {
+        "value": 0.087,
+        "source": "estimate",
+        "note": "Pushes at full power once 5 degrees off"
+      },
+      "damping": {
+        "value": 0.012,
+        "source": "estimate",
+        "note": "Seconds. Set so it settles without swinging"
+      },
+      "idleAmps": {
+        "value": 0.01,
+        "source": "protosupplies",
+        "as": "10mA (typical)"
+      },
+      "minVolts": {
+        "value": 3.5,
+        "source": "estimate",
+        "note": "Sheets start at 4.0 to 4.8 V and do not say where it stops working"
+      },
+      "signalVolts": {
+        "value": 2,
+        "source": "estimate",
+        "note": "Works from 3.3 V boards"
+      },
+      "slideFriction": {
+        "value": 0.2,
+        "source": "estimate",
+        "note": "Newtons for each printed rack in its slot"
+      }
+    }
+  }
+}

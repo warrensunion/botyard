@@ -9,6 +9,13 @@ import { solid } from './solids.ts'
 import { drawWires } from './wires.ts'
 
 const SELECTED = new THREE.Color('#ffb01f')
+/** Where the camera starts for something low, such as a rover: behind it, looking along its path. */
+const LOW_VIEW = { position: [-0.42, -0.74, 0.47], target: [0.13, 0.03, 0.02] } as const
+/** Anything taller than this would hide behind the task card in that view, so the camera goes round the front and fits it in. */
+const TALL = 0.15
+const TALL_VIEW = new THREE.Vector3(0.4, -0.8, 0.42).normalize()
+/** Task objects further from the robot than this are left out of the opening view. */
+const NEARBY = 0.35
 
 export class StageScene {
   follow = true
@@ -30,6 +37,13 @@ export class StageScene {
   private dirty = true
   private raf = 0
   private pressedAt: [number, number] = [0, 0]
+  /** The robot and task the opening view was set for, and whether someone has moved the camera since. */
+  private viewOf = ''
+  private moved = false
+  /** How far the picture is pushed sideways and down to clear the task card, as shares of the view. */
+  private shift: [number, number] = [0, 0]
+  /** What the opening view has to fit in, for a tall robot. It moves along with the camera. */
+  private fit: THREE.Box3 | null = null
 
   constructor(host: HTMLElement) {
     this.host = host
@@ -55,9 +69,9 @@ export class StageScene {
     this.scene.add(this.sun, this.sun.target, cuttingMat(this.renderer.capabilities.getMaxAnisotropy()), this.world)
 
     this.camera.up.set(0, 0, 1)
-    this.camera.position.set(-0.42, -0.74, 0.47)
+    this.camera.position.set(...LOW_VIEW.position)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
-    this.controls.target.set(0.13, 0.03, 0.02)
+    this.controls.target.set(...LOW_VIEW.target)
     this.controls.enableDamping = true
     this.controls.dampingFactor = 0.12
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02
@@ -67,6 +81,10 @@ export class StageScene {
 
     const canvas = this.renderer.domElement
     canvas.addEventListener('pointerdown', (e) => (this.pressedAt = [e.clientX, e.clientY]))
+    canvas.addEventListener('wheel', () => (this.moved = true), { passive: true })
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons && Math.hypot(e.clientX - this.pressedAt[0], e.clientY - this.pressedAt[1]) >= 4) this.moved = true
+    })
     canvas.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.clientX - this.pressedAt[0], e.clientY - this.pressedAt[1]) < 4) this.pick(e)
     })
@@ -100,12 +118,24 @@ export class StageScene {
     for (const group of byName.values()) this.world.add(group)
     this.order = bodies.map((name) => byName.get(name)!)
     this.root = byName.get(assembly.bodies[0]!.name)!
-    this.sonar = this.makeSonar(assembly.bodies.find((b) => b.part.model?.type === 'ultrasonic-ranger')?.name, byName)
 
     const jump = this.root.position.clone()
     this.setPoses(poses)
     this.world.updateMatrixWorld(true)
     drawWires(assembly, byName, this.root)
+    const view = `${robot.name}, ${task.id}`
+    if (view !== this.viewOf || !this.moved) {
+      this.viewOf = view
+      this.moved = false
+      this.lastRoot = null
+      this.camera.position.set(...LOW_VIEW.position)
+      this.controls.target.set(...LOW_VIEW.target)
+      this.shift = [0, 0]
+      this.fit = this.tallScene(assembly.bodies.map((b) => byName.get(b.name)!), task.objects.map((o) => byName.get(o.id)!))
+      this.resize()
+    }
+    // Added last, because its cone would count as part of the robot when measuring the scene.
+    this.sonar = this.makeSonar(assembly.bodies.find((b) => b.part.model?.type === 'ultrasonic-ranger')?.name, byName)
     // Going back to the start brings the camera along at once instead of gliding.
     jump.subVectors(this.root.position, this.lastRoot ?? this.root.position)
     this.moveCamera(jump)
@@ -177,6 +207,48 @@ export class StageScene {
     this.camera.position.y += by.y
     this.controls.target.x += by.x
     this.controls.target.y += by.y
+    this.fit?.translate(new THREE.Vector3(by.x, by.y, 0))
+  }
+
+  /** The space taken by a tall robot and the things around it, or null for a low one. */
+  private tallScene(robot: THREE.Object3D[], objects: THREE.Object3D[]): THREE.Box3 | null {
+    const box = new THREE.Box3()
+    for (const part of robot) box.expandByObject(part)
+    if (box.max.z < TALL) return null
+    const reach = box.clone().expandByScalar(NEARBY)
+    for (const o of objects) if (reach.containsPoint(o.position)) box.expandByObject(o)
+    return box
+  }
+
+  /** Points the camera at a tall robot from the front, as large as fits beside or below the task card. */
+  private frame(box: THREE.Box3, w: number, h: number): void {
+    const view = this.host.getBoundingClientRect()
+    const card = document.querySelector('.goals')?.getBoundingClientRect()
+    const margin = 16
+    const right = card ? card.right - view.left : 0
+    const below = card ? card.bottom - view.top : 0
+    const beside = { x: right + margin, y: margin, w: w - right - 2 * margin, h: h - 2 * margin }
+    const under = { x: margin, y: below + margin, w: w - 2 * margin, h: h - below - 2 * margin }
+    const room = beside.w * beside.h > under.w * under.h ? beside : under
+    if (room.w < 40 || room.h < 40) return
+
+    const target = box.getCenter(new THREE.Vector3())
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z))
+    this.camera.clearViewOffset()
+    let away = 1
+    let [x0, x1, y0, y1] = [0, 0, 0, 0]
+    // Things shrink less than evenly as the camera backs off, so close in on the distance in a few rounds.
+    for (let round = 0; round < 6; round++) {
+      this.camera.position.copy(target).addScaledVector(TALL_VIEW, away)
+      this.camera.lookAt(target)
+      this.camera.updateMatrixWorld()
+      const seen = corners.map((c) => c.clone().project(this.camera))
+      ;[x0, x1] = [Math.min(...seen.map((p) => p.x)), Math.max(...seen.map((p) => p.x))]
+      ;[y0, y1] = [Math.min(...seen.map((p) => p.y)), Math.max(...seen.map((p) => p.y))]
+      away *= Math.max(((x1 - x0) * w) / 2 / room.w, ((y1 - y0) * h) / 2 / room.h)
+    }
+    this.controls.target.copy(target)
+    this.shift = [(room.x + room.w / 2) / w - (x0 + x1 + 2) / 4, (room.y + room.h / 2) / h - (2 - y0 - y1) / 4]
   }
 
   private resize(): void {
@@ -187,6 +259,10 @@ export class StageScene {
     // Tall narrow views need a wider lens to fit the same scene across.
     this.camera.fov = w / h < 1 ? 46 : 32
     this.camera.updateProjectionMatrix()
+    if (this.fit && !this.moved) this.frame(this.fit, w, h)
+    const [across, down] = this.shift
+    if (across || down) this.camera.setViewOffset(w, h, -across * w, -down * h, w, h)
+    else this.camera.clearViewOffset()
     this.dirty = true
   }
 

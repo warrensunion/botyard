@@ -4,6 +4,18 @@ Newest first. Each says what we chose, why, and what would change our mind.
 
 ## December 24, 2026
 
+- **One session works through the jobs in turn, instead of a swarm.** Warren's call, after other projects left no room to run several
+  at once. The job files stay as the briefs.
+- **The gripper's jaws slide on racks instead of swinging.** The pads then stay flat against a block of any width, and the push is the
+  servo's torque over the pinion's radius at every opening.
+- **A servo drives its motor in bursts, and we average them.** Futaba gives 50 full-voltage bursts a second
+  for analog servos and 300 for digital ones (we only found their paper quoted on forums), and winding current settles in 0.1 ms.
+  Our first version treated the bridge as endlessly fast, and a braking servo then pumped the Uno's 5 V pin up to 12.75 V. That the
+  bridge brakes between bursts, instead of letting the motor coast, is our assumption.
+- **SG90 stall current is 0.6 A,** from a datasheet that gives it as the maximum. A shop measured 0.36 A, but with the printed torque and
+  speed that would need gears that make energy.
+- **The arm sweeps its sensor both ways.** A servo trails about 1.5° behind while it turns, and one sweep aimed up to 2.25° wide of the
+  block. Two sweeps cancel that.
 - **A mesh's collision points live in the part file.** Physics, tests and the AI's tools then need no file loading. It costs up to about
   40 KB a part. Change if parts often need more than 32 pieces.
 - **Friction comes from pairs of materials** for anything that holds things. MuJoCo's default takes the grippier side, which would let

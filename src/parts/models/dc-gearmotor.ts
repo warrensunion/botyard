@@ -24,6 +24,18 @@ const BLEND_SPEED = 0.5
  */
 const SMOOTHING = 0.01
 
+/** Torque at the output shaft from the average winding current over each step. */
+export function gearTorque(c: { k: number; efficiency: number }, noLoadAmps: number) {
+  let smooth = 0
+  return (amps: number, speed: number, seconds: number): number => {
+    smooth += (amps - smooth) * Math.min(1, seconds / SMOOTHING)
+    // Gears lose part of the torque when the motor drives the load. When the load drives the
+    // motor, the same losses help hold it back, so the motor's braking is worth more.
+    const against = Math.max(0, Math.min(1, (-Math.sign(smooth) * speed) / BLEND_SPEED)) * Math.min(1, Math.abs(smooth) / noLoadAmps)
+    return c.k * amps * (c.efficiency + against * (1 / c.efficiency - c.efficiency))
+  }
+}
+
 export const dcGearmotor: DeviceFactory = (ctx) => {
   const c = gearmotorConstants({
     ratedVolts: ctx.param('ratedVolts'), noLoadSpeed: ctx.param('noLoadSpeed'), noLoadAmps: ctx.param('noLoadAmps'),
@@ -31,12 +43,11 @@ export const dcGearmotor: DeviceFactory = (ctx) => {
   })
   const winding = ctx.add(new Winding(ctx.node('M+'), ctx.node('M-'), c.ohms, ctx.param('inductance')))
   const shaft = ctx.name('shaft')
-  const noLoadAmps = ctx.param('noLoadAmps')
+  const torqueFrom = gearTorque(c, ctx.param('noLoadAmps'))
   let seconds = 0
   let speed = 0
   let amps = 0
   let torque = 0
-  let smooth = 0
   ctx.probe('amps', 'Current', 'A', [-2, 2], () => amps)
   ctx.probe('speed', 'Shaft speed', 'rad/s', [-30, 30], () => speed)
   ctx.probe('torque', 'Torque', 'N·m', [-0.1, 0.1], () => torque)
@@ -54,12 +65,7 @@ export const dcGearmotor: DeviceFactory = (ctx) => {
     },
     endStep() {
       amps = seconds > 0 ? winding.charge / seconds : 0
-      smooth += (amps - smooth) * Math.min(1, seconds / SMOOTHING)
-      // Gears lose part of the torque when the motor drives the load. When the load drives the
-      // motor, the same losses help hold it back, so the motor's braking is worth more.
-      const against = Math.max(0, Math.min(1, (-Math.sign(smooth) * speed) / BLEND_SPEED)) * Math.min(1, Math.abs(smooth) / noLoadAmps)
-      const factor = c.efficiency + against * (1 / c.efficiency - c.efficiency)
-      torque = c.k * amps * factor
+      torque = torqueFrom(amps, speed, seconds)
       ctx.physics.push(shaft, torque)
     },
   }

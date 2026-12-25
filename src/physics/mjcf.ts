@@ -75,9 +75,16 @@ function geoms(shape: Shape, name: string, attributes: string, meshes: string[])
 interface Extras {
   meshes: string[]
   /** Names of the solid shapes that have a material, for friction pairs. */
-  surfaces: { robot: Surface[]; objects: Surface[] }
+  surfaces: { robot: Surface[]; objects: Surface[][] }
 }
 interface Surface { material: Material; geoms: string[] }
+
+/** The shapes that can touch something and whose material is known. A shape's own material beats its body's. */
+const surfaces = (shapes: readonly Shape[], written: readonly { names: string[] }[], body: Material | undefined): Surface[] =>
+  shapes.flatMap((s, i) => {
+    const material = s.material ?? body
+    return s.collide && material ? [{ material, geoms: written[i]!.names }] : []
+  })
 
 /** Contacts that hold things need stiffer settings than the defaults. See docs/RESEARCH.md, "Holding things by friction". */
 const GRIP = 'condim="4" solref="0.004 1" solimp="0.95 0.99 0.001"'
@@ -85,8 +92,8 @@ const GRIP = 'condim="4" solref="0.004 1" solimp="0.95 0.99 0.001"'
 /** One entry for each two shapes whose materials are both known, so neither side's friction wins by default. */
 function pairs({ robot, objects }: Extras['surfaces']): string {
   const out: string[] = []
-  objects.forEach((o, i) => {
-    for (const s of [...robot, ...objects.slice(i + 1)]) {
+  objects.forEach((own, i) => {
+    for (const o of own) for (const s of [...robot, ...objects.slice(i + 1).flat()]) {
       const mu = frictionBetween(s.material, o.material).value
       for (const a of s.geoms) for (const b of o.geoms) out.push(`<pair geom1="${text(a)}" geom2="${text(b)}" friction="${list([mu, mu, 0.003, 0.0001, 0.0001])}" ${GRIP}/>`)
     }
@@ -122,7 +129,7 @@ function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, tra
     : `friction="${FLOOR_FRICTION} 0.005 0.0001"`
   const written = solid.map((s, i) => geoms(s, `${b.name}#${i}`, `group="${GROUP.robot}" ${total ? `mass="${n((mass * volume(s)) / total)}"` : ''} ${friction}`, extras.meshes))
   out.push(...written.map((g) => g.xml))
-  if (b.body.material) extras.surfaces.robot.push({ material: b.body.material, geoms: written.flatMap((g) => g.names) })
+  extras.surfaces.robot.push(...surfaces(solid, written, b.body.material))
   for (const child of children.get(b.name) ?? []) out.push(robotBody(child, children, traits, child.pose, extras))
   out.push('</body>')
   return out.join('')
@@ -151,7 +158,7 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
     const total = o.mass ? solid.reduce((sum, s) => sum + volume(s), 0) : 0
     const mass = (s: Shape) => (o.mass ? ` mass="${n(s.collide ? (o.mass * volume(s)) / total : 0)}"` : '')
     const written = shapes.map((s, i) => geoms(s, `${o.id}#${i}`, `group="${GROUP.object}" priority="1" friction="${n(o.friction)} 0.005 0.0001"${mass(s)}${s.collide ? '' : ' contype="0" conaffinity="0"'}`, extras.meshes))
-    if (o.material) extras.surfaces.objects.push({ material: o.material, geoms: written.flatMap((g, i) => (shapes[i]!.collide ? g.names : [])) })
+    extras.surfaces.objects.push(surfaces(shapes, written, o.material))
     return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${written.map((g) => g.xml).join('')}</body>`
   })
   const robot = robotBody(root, children, traits, { pos: [x, y, z - lowest], quat: yaw }, extras)
