@@ -38,7 +38,8 @@ void loop() {}`
 })
 
 describe.runIf(haveToolchain)('compiler', () => {
-  it.each(readdirSync('examples'))('turns the %s sketch into exactly the hex file that ships beside it', { timeout: 60_000 }, async (id) => {
+  // examples/parts holds CAD files, not a robot.
+  it.each(readdirSync('examples').filter((id) => id !== 'parts'))('turns the %s sketch into exactly the hex file that ships beside it', { timeout: 60_000 }, async (id) => {
     const read = (type: string) => readFileSync(`examples/${id}/${id}.${type}`, 'utf8').replaceAll('\r\n', '\n')
     const result = await compileSketch(read('ino'))
     expect(result.ok && result.hex.replaceAll('\r\n', '\n')).toBe(read('hex'))
