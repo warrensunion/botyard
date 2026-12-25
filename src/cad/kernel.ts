@@ -26,8 +26,26 @@ export function massOf(k: OcctKernel, solid: ShapeHandle): MassProperties {
   }
 }
 
-/** Triangles that stay within `tolerance` metres of the real surface. */
-export function meshOf(k: OcctKernel, solid: ShapeHandle, tolerance = 0.0001): TriMesh {
-  const mesh = k.tessellate(solid, { linearDeflection: tolerance / MM })
+/** Triangles that stay within `tolerance` metres of the real surface, and turn at most `turn` radians between neighbours. */
+export function meshOf(k: OcctKernel, solid: ShapeHandle, tolerance = 0.0001, turn = 0.5): TriMesh {
+  const mesh = k.tessellate(solid, { linearDeflection: tolerance / MM, angularDeflection: turn })
   return { positions: Float64Array.from(mesh.positions, (v) => v * MM), indices: Uint32Array.from(mesh.indices) }
+}
+
+/**
+ * Every solid in a STEP file, in the kernel's millimetres whatever unit the file uses. Empty if it only has surfaces that
+ * don't close up. Throws if the file is damaged.
+ */
+export function readStep(k: OcctKernel, text: string): { solids: ShapeHandle[]; sewn: boolean } {
+  const shape = k.importStep(text)
+  const solids = k.getSubShapes(shape, 'solid')
+  if (solids.length) return { solids, sewn: false }
+  const faces = k.getSubShapes(shape, 'face')
+  if (!faces.length) return { solids: [], sewn: false }
+  try {
+    const joined = k.sewAndSolidify(faces)
+    return { solids: k.getSubShapes(joined, 'solid').filter((s) => k.isValid(s) && k.getVolume(s) !== 0), sewn: true }
+  } catch {
+    return { solids: [], sewn: true }
+  }
 }
