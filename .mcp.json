@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "botyard": {
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/src/ai/mcp/server.ts", "${BOTYARD_ROBOT:-examples/wall-stopper}", "--blank"]
+    }
+  }
+}

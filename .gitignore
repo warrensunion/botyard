@@ -20,3 +20,6 @@ target/
 
 # arduino-cli and the AVR toolchain (npm run setup:arduino)
 .tools/
+
+# what the AI did, and results of long tests
+/runs/

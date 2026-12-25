@@ -1,7 +1,7 @@
 {
   "format": "botyard.robot/1",
   "name": "Brown-out",
-  "notes": "The wall stopper with four half-used AA cells and a program that starts both motors at full power.",
+  "notes": "The wall stopper with four half-used AA cells instead of its lithium pack.",
   "root": "chassis",
   "parts": {
     "chassis": { "part": "chassis-2wd" },
