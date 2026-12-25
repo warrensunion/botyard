@@ -9,8 +9,10 @@ import type { Traces } from './traces.ts'
 const WINDOW = 4
 const AXIS = 18
 /** Readings that would only add clutter here. */
-const HIDDEN = new Set(['torque', 'running'])
-const ORDER = ['rail', 'volts', 'amps', 'speed', 'distance']
+const HIDDEN = new Set(['torque', 'running', 'aim'])
+const ORDER = ['rail', 'volts', 'amps', 'speed', 'angle', 'distance']
+/** Currents out of a battery or supply. They are the sum of what is already shown. */
+const SOURCES = new Set(['Battery current', 'Supply current'])
 const SINGLE: Record<string, string> = { rail: '#cc3f3f', volts: '#a0522d', distance: '#7a55b3' }
 const PAIR = ['#c77f0a', '#2f6fb8', '#3c8a5b', '#7a55b3']
 
@@ -21,16 +23,24 @@ function lanesFor(probes: ProbeInfo[], robot: RobotFile): Lane[] {
   const lanes = new Map<string, Lane>()
   probes.forEach((probe, index) => {
     const [instance, reading] = probe.id.split('.') as [string, string]
-    if (HIDDEN.has(reading) || probe.id === 'battery.amps') return
+    if (HIDDEN.has(reading) || SOURCES.has(probe.label)) return
     const key = `${reading} ${probe.unit}`
     const lane = lanes.get(key) ?? { key, label: probe.label, unit: probe.unit, range: probe.range, mark: probe.mark, share: probe.mark ? 1.7 : 1, traces: [] }
+    lane.range = [Math.min(lane.range[0], probe.range[0]), Math.max(lane.range[1], probe.range[1])]
+    // Servos and plain motors together are all motors.
+    if (!probe.label.startsWith('Servo')) lane.label = probe.label
     lane.traces.push({ index, probe, color: '', name: robot.parts[instance]?.label ?? instance })
     lanes.set(key, lane)
   })
+  // Four readings take two lines under the heading.
+  for (const lane of lanes.values()) if (lane.traces.length > 2) lane.share = 1.7
   for (const lane of lanes.values()) lane.traces.forEach((t, i) => (t.color = lane.traces.length > 1 ? PAIR[i % PAIR.length]! : SINGLE[lane.key.split(' ')[0]!] ?? '#1f5b50'))
   const rank = (l: Lane) => (ORDER.indexOf(l.key.split(' ')[0]!) + 100) % 100
   return [...lanes.values()].sort((a, b) => rank(a) - rank(b))
 }
+
+const heading = ({ label, unit, traces }: Lane) =>
+  traces.length < 2 ? label : `${label.startsWith('Servo') ? label : `Motor ${label.toLowerCase().replace('shaft ', '')}`}, ${unit}`
 
 /** Two or more traces share a lane, so their unit goes in the heading instead of after each value. */
 function show(value: number | null, unit: string, bare: boolean): string {
@@ -160,7 +170,7 @@ export function Scope({ session, state }: { session: Session; state: State }) {
       <ul className="lanes" style={{ paddingBottom: AXIS, gridTemplateRows: lanes.map((l) => `minmax(0, ${l.share}fr)`).join(' ') }}>
         {lanes.map((lane) => (
           <li key={lane.key}>
-            <span className="lane-name">{lane.traces.length > 1 ? `Motor ${lane.label.toLowerCase().replace('shaft ', '')}, ${lane.unit}` : lane.label}</span>
+            <span className="lane-name">{heading(lane)}</span>
             {lane.traces.map((t) => (
               <span key={t.probe.id} className="lane-value" title={t.name} style={{ color: t.color }}>
                 {show(traces.latest(t.index), lane.unit, lane.traces.length > 1)}

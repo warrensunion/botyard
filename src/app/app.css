@@ -40,9 +40,9 @@ a { color: var(--mat); text-underline-offset: 2px; }
 .stage-view canvas { display: block; touch-action: none; cursor: grab; }
 .stage-view canvas:active { cursor: grabbing; }
 
-.masthead { position: absolute; top: 14px; left: 18px; display: flex; align-items: center; gap: 18px; }
+.masthead { position: absolute; top: 14px; left: 18px; max-width: calc(100% - 36px); display: flex; align-items: center; gap: 18px; }
 .masthead h1 { font-size: 21px; font-weight: 780; font-stretch: 118%; letter-spacing: -0.02em; color: var(--mat); }
-.masthead nav { display: flex; gap: 2px; }
+.masthead nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .masthead nav button { height: 30px; border-color: transparent; background: none; color: var(--soft); }
 .masthead nav button[aria-current] { background: #fff; color: var(--ink); }
 
@@ -131,5 +131,11 @@ a { color: var(--mat); text-underline-offset: 2px; }
   .lanes li { padding-left: 12px; }
   .seed { margin-left: 0; }
   .part-card { left: 14px; width: auto; top: auto; bottom: 14px; max-height: 60%; }
+}
+/* The example names no longer fit beside the title, so they get their own line. */
+@media (max-width: 520px) {
+  .masthead { flex-wrap: wrap; row-gap: 8px; }
+  .masthead nav { width: 100%; margin-left: -13px; }
+  .goals { top: 92px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
