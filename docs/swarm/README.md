@@ -2,6 +2,8 @@
 
 Ten jobs that can run at the same time, each in its own copy of the repo. Each has its own files, so they don't collide.
 
+For now one session does them in turn. [QUEUE.md](QUEUE.md) says which is next. What follows still holds if they're ever run side by side.
+
 To start one by hand, open a new Claude Code session on this repo **with a worktree** and paste:
 
 ```

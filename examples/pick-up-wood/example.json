@@ -1,0 +1,6 @@
+{
+  "format": "botyard.example/1",
+  "name": "Pick up the wood",
+  "task": "wood-in-bin",
+  "order": 3
+}

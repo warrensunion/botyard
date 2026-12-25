@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { haveToolchain } from '../../tests/bench.ts'
 import { compileSketch } from './compile/compile.ts'
@@ -36,9 +36,10 @@ void loop() {}`
 })
 
 describe.runIf(haveToolchain)('compiler', () => {
-  it('turns the example into exactly the hex file that ships beside it', { timeout: 60_000 }, async () => {
-    const result = await compileSketch(readFileSync('examples/wall-stopper/wall-stopper.ino', 'utf8').replaceAll('\r\n', '\n'))
-    expect(result.ok && result.hex.replaceAll('\r\n', '\n')).toBe(readFileSync('examples/wall-stopper/wall-stopper.hex', 'utf8').replaceAll('\r\n', '\n'))
+  it.each(readdirSync('examples'))('turns the %s sketch into exactly the hex file that ships beside it', { timeout: 60_000 }, async (id) => {
+    const read = (type: string) => readFileSync(`examples/${id}/${id}.${type}`, 'utf8').replaceAll('\r\n', '\n')
+    const result = await compileSketch(read('ino'))
+    expect(result.ok && result.hex.replaceAll('\r\n', '\n')).toBe(read('hex'))
   })
   it('points at the line that is wrong', { timeout: 60_000 }, async () => {
     const result = await compileSketch('void setup() {}\nvoid loop() {\n  int x = missing;\n}\n')

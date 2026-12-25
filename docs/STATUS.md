@@ -9,7 +9,7 @@ Install and start:
     npm install
     npm run dev
 
-Open http://localhost:5173 and press Run. The robot drives to the wall and stops. Open **Brown-out** to see weak batteries reset the Uno. Click a part to see its datasheet numbers; click the battery to swap it.
+Open http://localhost:5173 and press Run. The robot drives to the wall and stops. Open **Pick up the wood** to see the arm find a block and drop it in a bin, or **Brown-out** to see weak batteries reset the Uno. Click a part to see its datasheet numbers; click the battery to swap it.
 
 Edit the code and press Upload to compile it and put it on the chip. That needs the Arduino compiler, once: `npm run setup:arduino`. The examples run without it, from the `.hex` files beside them.
 
@@ -18,8 +18,10 @@ Without the browser: `node scripts/run.ts examples/wall-stopper --serial`. Tests
 ## Works
 
 - Milestone 1: real avr-gcc firmware on an emulated ATmega328P, through a solved circuit, to motors in MuJoCo, with an ultrasonic sensor reporting back.
+- Milestone 2: an arm with three MG996R servos sweeps an ultrasonic sensor to find a 30 g wooden block, squeezes it, lifts it and drops it in a bin. Only friction holds it. It worked on **50 of 50 layouts**, which move the block but never turn it. Details in [the arm's results](swarm/results/03-arm-and-gripper.md).
 - Brown-out: motor load sags the battery, the 5 V rail falls below 2.7 V, and the chip resets and restarts.
-- Parts checked against datasheets or hand calculations: TT motor, TB6612FNG, 4 x AA pack, HC-SR04.
+- Parts checked against datasheets or hand calculations: TT motor, TB6612FNG, 4 x AA pack, HC-SR04, and the SG90, MG90S and MG996R servos.
+- Three MG996Rs on the Uno's own 5 V pin reset it. Three SG90s only pull it down to 3.84 V, which matches the hand calculation.
 - Upload, clicked through in the browser: compiles, runs, and passes at the same 3.64 s as the headless run.
 - Sketches can use Arduino's Servo library. Its pulses on the emulated chip are within 6 µs of 544, 1472 and 2400 µs.
 - Holding by friction: a rubber clamp holds a 30 g wooden block at 1.25 times the force friction needs and drops it at 0.8 times.
@@ -39,14 +41,18 @@ On a quiet computer the Node figure should land near the last column. That's an 
 
 ## Not done yet
 
-- Ten jobs are written and ready in [swarm/](swarm/README.md). None has started. [QUEUE.md](swarm/QUEUE.md) tracks them.
+- Milestone 3 is next: Claude Code builds and fixes firmware through MCP.
+- The rest of the work is written up as ten jobs in [swarm/](swarm/README.md), done one after another rather than all at once. [QUEUE.md](swarm/QUEUE.md) says which are done.
 - Import, Shapes and AI are empty tabs, hidden unless the address ends in `?panels`.
 
 ## Known differences from reality
 
 - The chip runs normally between 2.7 V and 4.5 V. A real Uno at 16 MHz is outside its rating there and may misbehave.
 - AA cell voltage is a straight line against charge, and motor rotor inertia and inductance are estimates. Each is marked in its part file.
-- Gear losses are judged on current averaged over 10 ms. There is no backlash.
+- Gear losses are judged on current averaged over 10 ms. There is no backlash, so a real arm will wobble a little more than this one.
+- How stiffly a servo holds its angle, and how it slows itself down, are estimates. No datasheet gives either.
+- How far an MG996R turns: its maker says 159°, its datasheet about 120°. We use 159°, and the arm needs 150° of it.
+- Servos never overheat. One that pushes at full power without moving for a second gets a warning instead.
 - The Uno's regulator limits its current but never overheats. A real one shuts down when hot.
 - How light a surface looks to a sensor comes from its drawn colour. Real sensors use infrared, where some black things are bright.
 

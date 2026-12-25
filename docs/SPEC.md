@@ -53,7 +53,7 @@ This is the format everything depends on.
 - **Mass.** A body with a mesh must give its own centre and inertia. Otherwise they come from its shapes.
 - **Gears** only join joints inside one part. A servo that turns two geared jaws is therefore one part, servo included.
 - **Friction.** Wheels and feet use `contact`. Anything that holds or carries things names a `material`, and the friction then
-  comes from the pair, in `src/core/materials.ts`. If only one side names a material, the task object's own `friction` counts.
+  comes from the pair, in `src/core/materials.ts`. One shape can name its own, such as a rubber pad on a printed finger. If only one side names a material, the task object's own `friction` counts.
 - **Ports** have z pointing out of the part. Two ports meet face to face with their x axes lined up. `area` lets a part slide on a
   flat face.
 - **Port kinds in use.** Only equal kinds snap, so use these before you make one up, and put any new one in your results.
@@ -63,7 +63,8 @@ This is the format everything depends on.
   | `flat` | Standing or lying on a flat face, screwed or taped |
   | `flat-edge` | A plate's edge, for parts that face forward |
   | `tt-mount`, `tt-shaft` | A TT motor's body, and its shaft |
-  | `servo-mount`, `servo-horn` | A hobby servo's body, and the arm on its shaft |
+  | `servo-mount`, `servo-horn` | A standard-size servo's body, and the horn on its shaft |
+  | `servo-micro-mount`, `servo-micro-horn` | The same for an SG90-size servo |
   | `tool` | The end of an arm, for a gripper or anything else it carries |
 
 - **Ground pins** are called `GND`, or `-` on a battery or a bare sensor. A part with neither can't send or receive a digital signal.
