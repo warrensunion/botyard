@@ -14,7 +14,7 @@ then the rest.
 | 03 Arm and gripper | Done. [Results](results/03-arm-and-gripper.md) |
 | 04 CAD import | Next |
 | 05 Builder | Ready |
-| 06 AI tools | Done, apart from Claude fixing a failure of its own. [Results](results/06-ai-tools.md) |
+| 06 AI tools | Done. [Results](results/06-ai-tools.md) |
 | 07 Sensors and power | Ready |
 | 08 Shape editor | Ready |
 | 09 Chat panel | Ready |

@@ -1,7 +1,7 @@
 # 06 AI tools: results
 
-December 25, 2026. **Claude Code did the wall stopper by itself, from one sentence, on its first sketch.** That is one try at the easy
-task. Nothing went wrong in it, so Claude fixing its own failure is still to be shown.
+December 25, 2026. **Claude Code did both jobs by itself, each from one sentence:** it stopped the rover before the wall, and it had the arm
+find the block and put it in the bin. One try each, and both solved. With the arm it also found and fixed a fault of its own.
 
 ## Try it
 
@@ -26,22 +26,28 @@ The example's finished wall stopper passed on **50 of 50** layouts, 1001 to 1050
 It stopped 15.2 to 17.2 cm from the wall, where 5 to 30 is allowed, and took 3.19 to 4.17 s. Scored with commit `d4e3024`, in 36 s with
 two workers, holding the heavy-job lock while other projects' programs were running. Load doesn't change the results, only how long they take.
 
-## The real attempt
+## The two real tries
 
-Warren approved one. Claude Code 2.1.355 with Opus 5.6 got "Drive forward and stop before you hit the wall.", an empty sketch and our nine
-tools, and nothing else.
+Warren approved both. Claude Code 2.1.355 with Opus 5.6 got the sentence, an empty sketch and our nine tools, and nothing else.
 
-| | |
-|---|---|
-| What it did | Read the build, wrote a sketch, compiled it, ran it once, then checked it on 50 layouts by itself: 50 of 50 |
-| **Our score** | **10 of 10** layouts it hadn't seen |
-| What it used | 6 turns, 1.1 minutes, 32,000 tokens in (21,700 re-read from cache), 2,400 out. About $0.13 at API prices, taken from the plan |
+| | Stop before the wall | Pick up the wood |
+|---|---|---|
+| **Our score**, on layouts it hadn't seen | **10 of 10** | **10 of 10** |
+| Its own check | 50 of 50 | 50 of 50, twice |
+| Sketches it wrote | 1 | 3: one to test the sensor and poses, one that worked, one that was kinder to the gripper |
+| Turns and time | 6, in 1.1 minutes | 17, in 23.9 minutes, nearly all simulation on a busy computer |
+| At API prices, though it came from the plan | $0.13 | $0.37 |
 
-One try out of one only puts its true rate somewhere from 2.5% to 100%. It's saved as `src/ai/recordings/wall-stopper-alone.json`. Any more
-need Warren's OK again:
+- **The fault it fixed.** Its arm sketch already passed 50 of 50. The tools warned that the gripper servo was stalled at 0.7 A, which would
+  overheat a real one. It changed the sketch to squeeze hard for half a second and then hold with 5 N a jaw, not 11. No warnings after that.
+- **What that doesn't show.** No goal ever failed, so we haven't seen it recover from a run that went wrong. And one try of each says little
+  about how often it works: the true rate could be anywhere from 2.5% up.
+- Both are saved in `src/ai/recordings/`, as `wall-stopper-alone.json` and `pick-up-wood-alone.json`.
+
+Any more tries need Warren's OK again:
 
 ```powershell
-node src/ai/trials/attempts.ts examples/pick-up-wood --tries 1 --use-my-plan --claude <path>
+node src/ai/trials/attempts.ts examples/pick-up-wood --tries 1 --minutes 120 --use-my-plan --claude <path>
 ```
 
 - We score the last sketch ourselves, never what Claude says about it. A usage limit ends the try without counting it.
@@ -60,5 +66,6 @@ node src/ai/trials/attempts.ts examples/pick-up-wood --tries 1 --use-my-plan --c
 
 ## Not tested, or not good
 
-- Claude working out a failure of its own. The two sessions above show the tools say enough, but they were played by the one who built them.
-- Anything harder than the wall stopper. The arm that picks up the wood is the real test.
+- Recovering from a run that failed, and how often it succeeds over many tries.
+- `read_build` doesn't say how far the jaws are from the elbow. Claude measured it off the pictures as 14.8 cm. It is 15.
+- `run` reports the block as slipping when the arm is only letting go of it.
