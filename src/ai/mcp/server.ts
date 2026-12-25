@@ -1,4 +1,5 @@
 // The nine tools over MCP, for Claude Code or any other client: node src/ai/mcp/server.ts examples/wall-stopper --blank
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { McpServer, type Notification } from '@modelcontextprotocol/server'
@@ -16,11 +17,13 @@ const { values, positionals } = parseArgs({
   options: {
     /** Start from an empty sketch instead of the one that comes with the robot. */
     blank: { type: 'boolean', default: false },
+    /** Start from the sketch in this file. */
+    sketch: { type: 'string' },
     /** Where to keep this session's log, sketches and runs. */
     save: { type: 'string' },
   },
 })
-const setup = readSetup(positionals[0] ?? 'examples/wall-stopper', values.blank ? BLANK : undefined)
+const setup = readSetup(positionals[0] ?? 'examples/wall-stopper', values.sketch ? readFileSync(values.sketch, 'utf8') : values.blank ? BLANK : undefined)
 const save = values.save ? resolve(values.save) : join(REPO, 'runs', 'sessions', new Date().toISOString().slice(0, 19).replaceAll(':', '-'))
 const lab = new Lab({ setup, seal: sealFiles(setup.root, { task: setup.taskFile, robot: setup.robotFile }), save })
 console.error(`botyard: ${setup.robot.name}, saving to ${save}`)
