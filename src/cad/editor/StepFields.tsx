@@ -1,7 +1,7 @@
 // The numbers behind one step.
 import type { Design, Point, Step } from './design.ts'
 import { FEWEST } from './gear.ts'
-import { NumberField } from './NumberField.tsx'
+import { NumberField } from '../../app/NumberField.tsx'
 import { faceText } from './words.ts'
 
 interface Props { design: Design; step: Step; onChange: (step: Step, merge: string) => void; onSketch: (id: string) => void }

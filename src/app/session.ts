@@ -8,12 +8,14 @@ import type { GoalReport } from '../sim/goals.ts'
 import type { FromWorker, ToWorker } from '../sim/protocol.ts'
 import type { SimEvent } from '../sim/simulation.ts'
 import { EXAMPLES, type Example } from './examples.ts'
-import type { BenchApi, Build, Setup } from './panel.ts'
+import type { Arranging, BenchApi, Build, Setup } from './panel.ts'
 import { Traces } from './traces.ts'
 
 export interface State {
   example: Example
   robot: RobotFile
+  /** The example's own, until someone changes the world. */
+  task: TaskFile
   /** Parts the person made or imported. */
   custom: PartFile[]
   /** Shipped parts and theirs. */
@@ -42,7 +44,7 @@ const SERIAL_KEEP = 20_000
 const TEXT_MS = 100
 
 const starting = (example: Example): State => ({
-  example, robot: example.robot, custom: [], library: LIBRARY, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
+  example, robot: example.robot, task: example.task, custom: [], library: LIBRARY, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
   phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '', traces: new Traces([]),
 })
 
@@ -50,6 +52,8 @@ export class Session implements BenchApi {
   state: State
   onLoaded: ((loaded: Loaded) => void) | null = null
   onPoses: ((poses: Float32Array, traces: Traces) => void) | null = null
+  onArrange: ((arranging: Arranging | null) => void) | null = null
+  arranging: Arranging | null = null
   readonly drawHooks = new Set<() => void>()
 
   private readonly worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' })
@@ -91,8 +95,8 @@ export class Session implements BenchApi {
   private load(play: boolean): void {
     this.waiting = {}
     this.set({ phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '' })
-    const { robot, custom, seed, example } = this.state
-    this.send({ type: 'load', run: ++this.run, robot, custom, task: example.task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
+    const { robot, custom, task, seed, example } = this.state
+    this.send({ type: 'load', run: ++this.run, robot, custom, task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
   }
 
   /** Lets the 3D view catch up if it was created after the robot loaded. */
@@ -155,6 +159,16 @@ export class Session implements BenchApi {
   setRobot(robot: RobotFile, part?: PartFile): void {
     this.set({ robot, ...(part ? this.partsWith(part) : {}) })
     this.load(false)
+  }
+
+  setTask(task: TaskFile): void {
+    this.set({ task })
+    this.load(false)
+  }
+
+  arrange(arranging: Arranging | null): void {
+    this.arranging = arranging
+    this.onArrange?.(arranging)
   }
 
   private partsWith(part: PartFile): Pick<State, 'custom' | 'library'> {

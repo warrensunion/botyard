@@ -28,41 +28,12 @@
 .planes { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding: 10px 12px; border-radius: 6px; background: #e6efec; }
 .planes p { width: 100%; }
 
-.steps { list-style: none; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow: hidden; }
-.steps > li + li { border-top: 1px solid var(--line); }
-.steps > .hint { padding: 14px; color: var(--soft); }
-.steps > [data-chosen] { background: #f1f6f4; box-shadow: inset 3px 0 var(--mat); }
-.step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; height: auto; min-height: 38px; padding: 8px 14px; border: 0; border-radius: 0; background: none; }
-.step-head:hover { background: #f1f6f4; }
-.step-head:focus-visible { outline-offset: -2px; }
-.step-head strong { font-weight: 600; }
-.step-head span { color: var(--soft); font-weight: 400; font-size: 13px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
-[data-wrong] .step-head strong { color: var(--fault); }
-.workshop .step-problem { padding: 0 14px 9px; color: var(--fault); font-size: 13px; }
-.step-fields { display: grid; gap: 8px; padding: 4px 14px 10px; }
-.step-fields > button { justify-self: start; }
-.step-fields fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; min-width: 0; padding: 0; border: 0; }
-.step-fields legend { padding: 4px 0; color: var(--soft); font-size: 13px; }
-.step-fields .step-note, .step-fields .step-warning { font-size: 13px; }
-.workshop .step-warning { padding: 9px 12px; border-radius: 6px; background: #ffe9b8; color: var(--ink); }
-.step-actions { display: flex; justify-content: space-between; gap: 12px; padding: 2px 14px 12px; font-size: 13px; }
-.step-actions .link:last-child { margin-left: auto; }
-
-.number { display: grid; grid-template-columns: 1fr 104px; align-items: center; gap: 10px; position: relative; color: var(--soft); }
-.number input { width: 100%; min-width: 0; height: 32px; padding: 0 32px 0 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums; }
-.number[data-measured] input { color: var(--soft); font-style: italic; }
-.number input[aria-invalid] { border-color: var(--fault); }
-.number i { position: absolute; right: 9px; font-style: normal; font-size: 12px; pointer-events: none; }
-fieldset .number, .hole-list .number { grid-template-columns: 10px minmax(0, 1fr); gap: 6px; }
+.hole-list .number { grid-template-columns: 10px minmax(0, 1fr); gap: 6px; }
 .hole-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 .hole-list li { display: grid; grid-template-columns: 1fr 1fr 26px; gap: 8px; align-items: center; }
-.choice { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--soft); }
-.choice select, .editor-foot select { height: 32px; min-width: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
-.choice .segments button { color: var(--ink); }
-
 .editor-foot { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .editor-foot label { display: flex; align-items: center; gap: 10px; color: var(--soft); }
-.editor-foot select { flex: 1; }
+.editor-foot select { flex: 1; height: 32px; min-width: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
 .editor-foot p { font-variant-numeric: tabular-nums; }
 .saves { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .saves .import-buttons { flex-wrap: wrap; margin: 0; }
@@ -125,3 +96,5 @@ fieldset .number, .hole-list .number { grid-template-columns: 10px minmax(0, 1fr
 @media (max-width: 900px) {
   .tool-bar { left: 14px; top: 52px; }
 }
+
+.workshop > .step-warning { color: var(--ink); }

@@ -78,7 +78,7 @@ function Workbench({ session }: { session: Session }) {
         )}
         {TABS.map(({ id, title, Body }) => opened.includes(id) && (
           <section key={id} className="panel" aria-label={title} hidden={id !== tab}>
-            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} space={id === tab ? space : null} onSpace={wants[id]!} /></Suspense>
+            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} open={id === tab} space={id === tab ? space : null} onSpace={wants[id]!} /></Suspense>
           </section>
         ))}
         <section className="firmware" aria-label="Firmware" hidden={tab !== 'firmware'}>
@@ -103,15 +103,15 @@ function Workbench({ session }: { session: Session }) {
 const NONE: never[] = []
 
 function Goals({ state }: { state: State }) {
-  const { goal, example } = state
+  const { goal, task } = state
   const verdict = goal?.outcome === 'passed' ? 'Done' : goal?.outcome === 'failed' ? 'Failed' : null
   return (
     <section className="card goals" aria-label="Task">
-      <h2>{example.task.ask}</h2>
+      <h2>{task.ask}</h2>
       <ul>
         {goal ? goal.goals.map((g, i) => <li key={i} className={g.met ? 'met' : ''}><span>{g.detail}</span></li>)
           // Holds the space while the robot loads, so the card doesn't jump.
-          : example.task.goals.map((_, i) => <li key={i} aria-hidden="true"><span>&nbsp;</span></li>)}
+          : task.goals.map((_, i) => <li key={i} aria-hidden="true"><span>&nbsp;</span></li>)}
       </ul>
       {verdict && goal && (
         <p className={`verdict ${goal.outcome}`} role="status">

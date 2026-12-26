@@ -6,6 +6,7 @@ import { forgetDesign, savedDesigns } from './history.ts'
 import { STARTS } from './starts.ts'
 import { Workshop } from './Workshop.tsx'
 import '../import/import.css'
+import '../../app/steps.css'
 import './editor.css'
 
 export default function ShapesPanel({ bench, space, onSpace }: PanelProps) {

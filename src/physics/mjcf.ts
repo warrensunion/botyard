@@ -101,6 +101,9 @@ function pairs({ robot, objects }: Extras['surfaces']): string {
   return out.length ? `<contact>${out.join('')}</contact>` : ''
 }
 
+const inertial = (at: Vec3, mass: number, inertia: readonly number[]) =>
+  `<inertial pos="${list(at)}" mass="${n(mass)}" ${inertia.length === 3 ? 'diaginertia' : 'fullinertia'}="${list(inertia)}"/>`
+
 function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, traits: ReadonlyMap<string, JointTraits>, pose: Pose, extras: Extras): string {
   const out: string[] = [`<body name="${text(b.name)}" pos="${list(pose.pos)}" quat="${list(pose.quat)}">`]
   if (b.parent === null) out.push('<freejoint name="root"/>')
@@ -116,8 +119,7 @@ function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, tra
   const solid = b.body.shapes.filter((s) => s.collide)
   const mass = b.body.mass.value
   if (b.body.com && b.body.inertia) {
-    const kind = b.body.inertia.length === 3 ? 'diaginertia' : 'fullinertia'
-    out.push(`<inertial pos="${list(b.body.com)}" mass="${n(mass)}" ${kind}="${list(b.body.inertia)}"/>`)
+    out.push(inertial(b.body.com, mass, b.body.inertia))
   } else if (!solid.length) throw new Error(`${b.name} has no solid shape, so it needs its own com and inertia`)
   // A body that gives its own inertia needs no mass on its shapes.
   const total = b.body.com && b.body.inertia ? 0 : solid.reduce((sum, s) => sum + volume(s), 0)
@@ -155,11 +157,12 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
   const objects = world.objects.map((o) => {
     const shapes = [o.shape, ...o.more]
     const solid = shapes.filter((s) => s.collide)
-    const total = o.mass ? solid.reduce((sum, s) => sum + volume(s), 0) : 0
-    const mass = (s: Shape) => (o.mass ? ` mass="${n(s.collide ? (o.mass * volume(s)) / total : 0)}"` : '')
+    // An object that gives its own inertia needs no mass on its shapes.
+    const shared = o.mass && !o.inertia ? o.mass / solid.reduce((sum, s) => sum + volume(s), 0) : 0
+    const mass = (s: Shape) => (o.mass ? ` mass="${n(shared && s.collide ? shared * volume(s) : 0)}"` : '')
     const written = shapes.map((s, i) => geoms(s, `${o.id}#${i}`, `group="${GROUP.object}" priority="1" friction="${n(o.friction)} 0.005 0.0001"${mass(s)}${s.collide ? '' : ' contype="0" conaffinity="0"'}`, extras.meshes))
     extras.surfaces.objects.push(surfaces(shapes, written, o.material))
-    return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${written.map((g) => g.xml).join('')}</body>`
+    return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${o.mass && o.inertia ? inertial([0, 0, 0], o.mass, o.inertia) : ''}${written.map((g) => g.xml).join('')}</body>`
   })
   const robot = robotBody(root, children, traits, { pos: [x, y, z - lowest], quat: yaw }, extras)
   const gears = [...assembly.parts].flatMap(([instance, part]) => part.gears.map((g) =>
