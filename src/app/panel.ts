@@ -30,8 +30,8 @@ export interface BenchState {
   readonly library: PartLibrary
   /** The world and the goals as they are now, with whatever the person changed. */
   readonly task: TaskFile
-  /** `task` here is how it came. */
-  readonly example: { readonly task: TaskFile; /** Which part runs the sketch. */ readonly board: string }
+  /** How it all came. */
+  readonly example: { readonly robot: RobotFile; readonly task: TaskFile; /** Which part runs the sketch. */ readonly board: string }
   readonly sketch: string
   /** The sketch now on the chip. */
   readonly uploaded: string

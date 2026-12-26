@@ -6,7 +6,7 @@ import { assemble } from '../../core/assembly.ts'
 import { boundsOf, stand } from '../../core/bounds.ts'
 import type { Material, TaskFile, Vec3 } from '../../core/format.ts'
 import { LIBRARY } from '../../parts/library.ts'
-import { robotAt, settle } from '../../sim/rest.ts'
+import { inside, robotAt, settle } from '../../sim/rest.ts'
 import { NumberField } from '../NumberField.tsx'
 import type { PanelProps } from '../panel.ts'
 import { change, fromPart, kindOf, loosen, needed, plain, put, remake, remove, rename, resize, sizeOf, swap, tip, turn, weigh, type Kind, type Thing } from './things.ts'
@@ -21,6 +21,8 @@ const cm = (v: number) => +(v * 100).toFixed(2)
 export default function WorldPanel({ bench, open }: PanelProps) {
   const { task, example, robot, library, time, playing } = useSyncExternalStore(bench.subscribe, bench.get)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  useEffect(() => setProblem(null), [task])
   const atStart = time === 0 && !playing
   const thing = task.objects.find((o) => o.id === chosen) ?? null
 
@@ -30,7 +32,14 @@ export default function WorldPanel({ bench, open }: PanelProps) {
   const loose = all.current.get(example)!
 
   /** Stands everything up again after one thing changed. */
-  const set = (next: TaskFile, id: string, instead?: string) => bench.setTask(settle(next, robotAt(assemble(robot, library), next.start), { id, was: task, ...(instead ? { instead } : {}) }))
+  const set = (next: TaskFile, id: string, instead?: string) => {
+    const solids = robotAt(assemble(robot, library), next.start)
+    const thing = next.objects.find((o) => o.id === id)
+    // Something loose goes on top of the robot, but something fixed there would only throw it aside.
+    if (thing && thing.mass === undefined && inside(thing, solids)) return setProblem(`The ${id.replaceAll('-', ' ')} would be inside the robot like that, so it stays as it was`)
+    setProblem(null)
+    bench.setTask(settle(next, solids, { id, was: task, ...(instead ? { instead } : {}) }))
+  }
   const edit = (id: string, next: Thing) => {
     const o = task.objects.find((o) => o.id === id)!
     if (o.mass !== undefined && next.mass === undefined) loose.set(id, o)
@@ -58,6 +67,7 @@ export default function WorldPanel({ bench, open }: PanelProps) {
     <div className="world">
       <h2>What’s around the robot</h2>
       <p className="world-hint">{atStart ? 'Drag things about on the bench, or open one here to change it.' : 'Changing something here puts the robot back at the start.'}</p>
+      {problem && <p className="import-error" role="alert">{problem}.</p>}
       <ul className="steps">
         {task.objects.map((o) => (
           <li key={o.id} data-chosen={o.id === chosen || undefined}>

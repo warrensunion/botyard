@@ -90,7 +90,7 @@ export const loosen = (o: Thing, was?: Thing): Thing => (was ? heavier(was, o) :
 
 export const turn = (o: Thing, degrees: number): Thing => ({ ...o, quat: quatMul(aboutZ((degrees * Math.PI) / 180), o.quat) })
 /** A quarter turn onto its side. With `turn`, that reaches every way up. */
-export const tip = (o: Thing): Thing => stand({ ...o, quat: quatMul([Math.SQRT1_2, Math.SQRT1_2, 0, 0], o.quat) })
+export const tip = (o: Thing): Thing => stand({ ...o, quat: quatMul([Math.SQRT1_2, Math.SQRT1_2, 0, 0], o.quat) }, boundsOf(o)[0][2])
 
 /** Adds it wherever there's room near the robot. */
 export function put(task: TaskFile, o: Thing): TaskFile {

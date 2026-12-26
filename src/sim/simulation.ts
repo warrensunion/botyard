@@ -15,7 +15,7 @@ import { MODELS } from '../parts/library.ts'
 import { MujocoEngine, loadEngine } from '../physics/mujoco-engine.ts'
 import { writeModel } from '../physics/mjcf.ts'
 import { GoalTracker, type GoalReport } from './goals.ts'
-import { shifted } from './rest.ts'
+import { layoutsOf } from './rest.ts'
 
 export const PHYSICS_STEP = 0.001
 /** Longest the circuit goes without being solved, in seconds. */
@@ -248,25 +248,28 @@ export class Simulation {
   }
 }
 
+/** How much of the task's own limits each try may use. */
+const TRIES = [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 0.5, 0.25, 0.25, 0.1, 0.1]
+
 /**
- * Moves the start and objects a little, by the task's own limits. Layout 0 leaves them alone. When that would put
- * something inside or on top of something else, everything moves by less.
+ * Moves the start and objects a little, by the task's own limits. Layout 0 leaves them alone. If that would put something
+ * inside or on top of something else, it tries again, in the end with less. With no room at all, it's Layout 0 again.
  */
 export function vary(task: TaskFile, seed: number, robot: Assembly): TaskFile {
   if (!task.vary || seed === 0) return task
   const random = Random.named(seed, 'task')
-  const draw = (by: Vec3): Vec3 => [random.spread(by[0]), random.spread(by[1]), random.spread(by[2])]
   const { startPos, startYaw, objects } = task.vary
-  const start = draw(startPos)
-  const yaw = random.spread(startYaw)
-  const nudges = task.objects.map((o) => draw(objects[o.id] ?? [0, 0, 0]))
-  for (const share of [1, 0.5, 0.25, 0.1]) {
-    const nudge = (at: Vec3, by: Vec3): Vec3 => [at[0] + share * by[0], at[1] + share * by[1], at[2] + share * by[2]]
-    const next = shifted(task, {
+  const layout = layoutsOf(task, robot)
+  for (const share of TRIES) {
+    const nudge = (at: Vec3, by: Vec3): Vec3 => [at[0] + share * random.spread(by[0]), at[1] + share * random.spread(by[1]), at[2] + share * random.spread(by[2])]
+    const next = layout({
       ...task,
-      start: { pos: nudge(task.start.pos, start), yaw: task.start.yaw + share * yaw },
-      objects: task.objects.map((o, i) => (objects[o.id] ? { ...o, pos: nudge(o.pos, nudges[i]!) } : o)),
-    }, robot)
+      start: { pos: nudge(task.start.pos, startPos), yaw: task.start.yaw + share * random.spread(startYaw) },
+      objects: task.objects.map((o) => {
+        const pos = nudge(o.pos, objects[o.id] ?? [0, 0, 0])
+        return objects[o.id] ? { ...o, pos } : o
+      }),
+    })
     if (next) return next
   }
   return task

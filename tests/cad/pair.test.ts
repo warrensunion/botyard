@@ -8,6 +8,7 @@ import { finish, measured, type Imported } from '../../src/cad/import/import.ts'
 import { bestWay, otherJaw, placesOn, posesOf, putOn, putPair, takeOff, type Base } from '../../src/cad/import/mount.ts'
 import { loadKernel } from '../../src/cad/kernel.ts'
 import { makePart, mirrored, twinOf } from '../../src/cad/make-part.ts'
+import { assemble } from '../../src/core/assembly.ts'
 import { RobotFile, type PartFile } from '../../src/core/format.ts'
 import { compose } from '../../src/core/math.ts'
 import { LIBRARY } from '../../src/parts/library.ts'
@@ -60,7 +61,7 @@ test('a new finger takes the old one’s place, and taking it off puts the old o
   // It sits just as the shipped one did.
   const library = new Map([...LIBRARY, ['mine', done.part]])
   expect(corners(done.robot, library, 'mine')).toEqual(corners(robot, library, 'left'))
-  const back = takeOff(done.robot, done.placed)
+  const back = takeOff(done.robot, done.placed, robot)
   expect(back.parts).toEqual(robot.parts)
   expect(back.mounts).toHaveLength(robot.mounts.length)
   expect(back.mounts).toEqual(expect.arrayContaining(robot.mounts))
@@ -82,8 +83,28 @@ test('its mirror image goes on the other jaw, however it was turned', () => {
     const library = new Map([...LIBRARY, ...pair.parts.map((p) => [p.id, p] as const)])
     expect(pair.parts.map((p) => p.id)).toEqual(['mine', 'mine-mirrored'])
     expect(corners(pair.robot, library, 'mine-mirrored', -1)).toEqual(corners(pair.robot, library, 'mine'))
-    const back = pair.placed.reduceRight(takeOff, pair.robot)
+    const back = pair.placed.reduceRight((r, p) => takeOff(r, p, robot), pair.robot)
     expect(back.parts).toEqual(robot.parts)
     expect(back.mounts).toEqual(expect.arrayContaining(robot.mounts))
   }
+})
+
+test('taking one off gives back what came there, whatever else of yours was there in between', () => {
+  const way = bestWay(robot, LIBRARY, finger, base, null)
+  const second = { ...finger, id: 'second', name: 'Second' }
+  const one = putOn(robot, LIBRARY, finger, base, null, way)
+  const two = putOn(one.robot, new Map([...LIBRARY, ['mine', one.part]]), second, base, null, way)
+  expect(Object.keys(two.robot.parts)).not.toContain('mine')
+  const same = (r: RobotFile) => {
+    expect(r.parts).toEqual(robot.parts)
+    expect(r.mounts).toHaveLength(robot.mounts.length)
+    expect(r.mounts).toEqual(expect.arrayContaining(robot.mounts))
+  }
+  same(takeOff(two.robot, two.placed, robot))
+  // The first one is somewhere else by now, so it has a face marked for that place.
+  const deck = putOn(two.robot, new Map([...LIBRARY, ['mine', one.part], ['second', two.part]]), finger, { ...base, to: 'base.deck' }, null, way)
+  const off = takeOff(deck.robot, two.placed, robot)
+  assemble(off, new Map([...LIBRARY, ['mine', deck.part], ['second', two.part]]))
+  expect(Object.keys(off.parts)).toEqual(expect.arrayContaining(['left', 'mine']))
+  same(takeOff(off, deck.placed, robot))
 })

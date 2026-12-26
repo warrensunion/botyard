@@ -28,9 +28,23 @@ function reachOf(on: Pose, s: Shape): Reach {
   if (s.type === 'box') return (way) => dot(pos, way) + (Math.abs(dot(x, way)) * s.size[0] + Math.abs(dot(y, way)) * s.size[1] + Math.abs(dot(z, way)) * s.size[2]) / 2
   return (way) => dot(pos, way) + (Math.abs(dot(z, way)) * s.length) / 2 + s.radius * Math.sqrt(dot(x, way) ** 2 + dot(y, way) ** 2)
 }
-/** Each piece on its own, so there's room inside a bin. */
-const piecesOf = (o: Solid): Reach[] => [o.shape, ...o.more].filter((s) => s.collide)
-  .flatMap((s): Shape[] => (s.type === 'mesh' ? s.hulls.map((hull) => ({ ...s, hulls: [hull] })) : [s])).map((s) => reachOf(o, s))
+
+/** One solid piece of a thing. Each is on its own, so there's room inside a bin and under an arch. */
+interface Piece { reach: Reach; low: Vec3; high: Vec3 }
+const cut = new WeakMap<Solid, Piece[]>()
+function piecesOf(o: Solid): Piece[] {
+  let pieces = cut.get(o)
+  if (!pieces) {
+    pieces = [o.shape, ...o.more].filter((s) => s.collide)
+      .flatMap((s): Shape[] => (s.type === 'mesh' ? s.hulls.map((hull) => ({ ...s, hulls: [hull] })) : [s]))
+      .map((s) => {
+        const reach = reachOf(o, s)
+        return { reach, low: [-reach([-1, 0, 0]), -reach([0, -1, 0]), -reach([0, 0, -1])], high: [reach([1, 0, 0]), reach([0, 1, 0]), reach([0, 0, 1])] }
+      })
+    cut.set(o, pieces)
+  }
+  return pieces
+}
 
 const GOLDEN = (Math.sqrt(5) - 1) / 2
 /** The least a function with a single dip gets to between two places. */
@@ -69,20 +83,32 @@ function overlap(a: Reach, b: Reach): boolean {
   return seen.every((d, i) => d > seen.at(i - 1)! || d > seen[(i + 1) % LOOKS]! || least(deep, (i - 1) * step, (i + 1) * step, 1e-5) > SLIVER)
 }
 
-/** One piece of something that's in the way. A thing raised by more than `from` and less than `to` would be inside it. */
-interface Block { of: string; from: () => number; to: number }
+const crosses = (a: Pick<Piece, 'low' | 'high'>, b: Pick<Piece, 'low' | 'high'>) => [0, 1].every((i) => a.low[i]! < b.high[i]! && a.high[i]! > b.low[i]!)
+const spread = (o: Solid) => {
+  const [low, high] = boundsOf(o)
+  return { low, high }
+}
 
-const crosses = (a: Solid, b: Solid) => {
-  const [[p, q], [r, s]] = [boundsOf(a), boundsOf(b)]
-  return r[0] < q[0] && s[0] > p[0] && r[1] < q[1] && s[1] > p[1]
+/** A piece of one thing over or under a piece of another. Raised by more than `from` and less than `to`, it would be inside it. */
+interface Pair { of: string; from: () => number; to: () => number; /** Bounds on both, which cost nothing to know. */ least: number; most: number }
+
+function once(f: () => number): () => number {
+  let known: number | null = null
+  return () => (known ??= f())
 }
-/** A hollow under the thing itself is taken as filled. */
-function blocks(o: Solid, others: readonly Solid[]): Block[] {
-  const pieces = piecesOf(o)
-  const all: Reach = (way) => pieces.reduce((far, reach) => Math.max(far, reach(way)), -Infinity)
-  return others.filter((other) => crosses(o, other)).flatMap((other) => piecesOf(other).filter((piece) => overlap(all, piece))
-    .map((piece) => ({ of: other.id, from: () => -clearance(piece, all), to: clearance(all, piece) })))
+/** Every pair that could matter, with the highest first. */
+function pairs(o: Solid, others: readonly Solid[]): Pair[] {
+  const room = spread(o)
+  return others.filter((other) => crosses(room, spread(other))).flatMap((other) => piecesOf(o).flatMap((a) => piecesOf(other).filter((b) => crosses(a, b)).map((b): Pair => ({
+    of: other.id, least: b.low[2] - a.high[2], most: b.high[2] - a.low[2],
+    to: once(() => (overlap(a.reach, b.reach) ? clearance(a.reach, b.reach) : -Infinity)),
+    from: once(() => -clearance(b.reach, a.reach)),
+  })))).sort((a, b) => b.most - a.most)
 }
+const isInside = (p: Pair, up: number) => p.most > up + NEAR && p.least < up - NEAR && p.to() > up + NEAR && p.from() < up - NEAR
+
+/** Whether a thing is inside any of the others where it is, and not just touching. */
+export const inside = (o: Solid, others: readonly Solid[]): boolean => pairs(o, others).some((p) => isInside(p, 0))
 
 /** Where something ends up, and everything it's standing on. */
 interface Rest { thing: Thing; on: string[] }
@@ -90,11 +116,15 @@ interface Rest { thing: Thing; on: string[] }
 /** Lets go of a thing `up` metres above where it is. If it's inside something there, it goes on top of that first. */
 function rest(o: Thing, others: readonly Solid[], up: number): Rest {
   const floor = -boundsOf(o)[0][2]
-  const near = blocks(o, others)
-  let by = Math.max(floor, up)
-  for (let inside; (inside = near.find((b) => by < b.to - NEAR && by > b.from() + NEAR));) by = inside.to
-  by = Math.max(floor, ...near.map((b) => b.to).filter((to) => to <= by + NEAR))
-  const on = [...(by - floor <= NEAR ? ['floor'] : []), ...near.filter((b) => Math.abs(b.to - by) <= NEAR).map((b) => b.of)]
+  const near = pairs(o, others)
+  let from = Math.max(floor, up)
+  for (let p; (p = near.find((p) => isInside(p, from)));) from = p.to()
+  let by = floor
+  for (const p of near) {
+    if (p.most <= by) break
+    if (p.to() <= from + NEAR) by = Math.max(by, p.to())
+  }
+  const on = [...(by - floor <= NEAR ? ['floor'] : []), ...near.filter((p) => p.most >= by - NEAR && Math.abs(p.to() - by) <= NEAR).map((p) => p.of)]
   return { thing: Math.abs(by) < 1e-6 ? o : { ...o, pos: [o.pos[0], o.pos[1], o.pos[2] + by] }, on }
 }
 
@@ -116,7 +146,7 @@ const upwards = (things: Thing[]) => things.map((o) => ({ o, level: Math.round(b
 function carriedBy(base: Thing, task: TaskFile): Set<string> {
   const held = new Map([[base.id, base]])
   for (const o of upwards(task.objects.filter(isLoose))) {
-    if (!held.has(o.id) && blocks(o, [...held.values()]).some((b) => Math.abs(b.to) <= 2 * NEAR)) held.set(o.id, o)
+    if (!held.has(o.id) && pairs(o, [...held.values()]).some((p) => p.most >= -2 * NEAR && Math.abs(p.to()) <= 2 * NEAR)) held.set(o.id, o)
   }
   held.delete(base.id)
   return new Set(held.keys())
@@ -133,12 +163,14 @@ function restAll(task: TaskFile, robot: readonly Solid[], moved?: Moved): Map<st
   const was = moved?.was.objects.find((o) => o.id === (moved.instead ?? moved.id))
   const now = task.objects.find((o) => o.id === moved?.id)
   const carried = was ? carriedBy(was, moved!.was) : new Set<string>()
+  // It may have been standing on what it takes the place of.
+  if (now) carried.delete(now.id)
   const loose = upwards(task.objects.filter(isLoose))
   for (const o of loose) if (o !== now && !carried.has(o.id)) place(o)
   if (now && isLoose(now)) {
     // Something dragged goes on top of whatever it's dragged to, unless it was under that already.
     const dragged = was?.id === now.id && (was.pos[0] !== now.pos[0] || was.pos[1] !== now.pos[1])
-    const onto = dragged ? down.filter((o) => crosses(now, o) && !(crosses(was, o) && boundsOf(o)[0][2] >= top(was) - NEAR)) : []
+    const onto = dragged ? down.filter((o) => crosses(spread(now), spread(o)) && !(crosses(spread(was), spread(o)) && boundsOf(o)[0][2] >= top(was) - NEAR)) : []
     place(now, Math.max(0, ...onto.map((o) => top(o) - boundsOf(now)[0][2])))
   }
   // What it carries goes with it.
@@ -155,19 +187,28 @@ export function settle(task: TaskFile, robot: readonly Solid[], moved?: Moved): 
 }
 
 /**
- * `next` with everything stood up again, if each thing is still on what it was on in `task`. Null if something would have
- * to climb onto something else, or fall off it. Things that start in the air stay as far up.
+ * For trying other layouts of a task. Gives back each with everything stood up again, or null if something would have to
+ * climb onto something else or fall off it, or if the robot would start inside something fixed. Things that start in the
+ * air stay as far up.
  */
-export function shifted(task: TaskFile, next: TaskFile, robot: Assembly): TaskFile | null {
-  const [before, after] = [task, next].map((t) => restAll(t, robotAt(robot, t.start))) as [Map<string, Rest>, Map<string, Rest>]
-  const objects = next.objects.map((o, i) => {
-    const [a, b] = [before.get(o.id), after.get(o.id)]
-    if (!a || !b) return o
-    if (!b.on.some((id) => a.on.includes(id))) return null
-    const up = b.thing.pos[2] - o.pos[2] - (a.thing.pos[2] - task.objects[i]!.pos[2])
-    return Math.abs(up) < 1e-6 ? o : { ...o, pos: [o.pos[0], o.pos[1], o.pos[2] + up] as Vec3 }
-  })
-  return objects.every((o) => o !== null) ? { ...next, objects } : null
+export function layoutsOf(task: TaskFile, robot: Assembly): (next: TaskFile) => TaskFile | null {
+  const stand = (t: TaskFile) => {
+    const solids = robotAt(robot, t.start)
+    return { at: restAll(t, solids), stuck: new Set(t.objects.filter((o) => !isLoose(o) && inside(o, solids)).map((o) => o.id)) }
+  }
+  const before = stand(task)
+  return (next) => {
+    const after = stand(next)
+    if ([...after.stuck].some((id) => !before.stuck.has(id))) return null
+    const objects = next.objects.map((o, i) => {
+      const [a, b] = [before.at.get(o.id), after.at.get(o.id)]
+      if (!a || !b) return o
+      if (!b.on.some((id) => a.on.includes(id))) return null
+      const up = b.thing.pos[2] - o.pos[2] - (a.thing.pos[2] - task.objects[i]!.pos[2])
+      return Math.abs(up) < 1e-6 ? o : { ...o, pos: [o.pos[0], o.pos[1], o.pos[2] + up] as Vec3 }
+    })
+    return objects.every((o) => o !== null) ? { ...next, objects } : null
+  }
 }
 
 /** Every body of the robot where it starts, as things to keep clear of. */

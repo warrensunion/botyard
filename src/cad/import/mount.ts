@@ -28,9 +28,8 @@ export interface Way {
 /** What putting a part on changed, so it can be undone. */
 export interface Placed {
   instance: string
+  /** Where the thing it holds was before. */
   was: Mount | null
-  /** One of the person's own parts that made way for it. */
-  out: { mount: Mount; part: RobotFile['parts'][string] } | null
 }
 
 const TURNS = [0, 90, 180, 270]
@@ -98,8 +97,7 @@ export const roomAt = (robot: RobotFile, library: PartLibrary, ref: string): [nu
 /** The robot with `part` on it, and the part with the ports that needed. Throws if the two don't go together. */
 export function putOn(from: RobotFile, library: PartLibrary, part: PartFile, base: Base, held: Held | null, way: Way): { robot: RobotFile; part: PartFile; placed: Placed } {
   const old = replaceable(from, library, base.to)
-  const out = old && instanceOf(old.port) !== held?.instance ? { mount: old, part: from.parts[instanceOf(old.port)]! } : null
-  const robot = out ? without(from, instanceOf(out.mount.port)) : from
+  const robot = old && instanceOf(old.port) !== held?.instance ? without(from, instanceOf(old.port)) : from
   let instance = part.id
   for (let n = 2; robot.parts[instance]; n++) instance = `${part.id}-${n}`
   // A clicked face has no kind of its own, so it takes the kind of whatever it meets.
@@ -119,7 +117,7 @@ export function putOn(from: RobotFile, library: PartLibrary, part: PartFile, bas
   }
   const file = { ...part, ports }
   assemble(next, new Map([...library, [part.id, file]]))
-  return { robot: next, part: file, placed: { instance, was: was ?? null, out } }
+  return { robot: next, part: file, placed: { instance, was: was ?? null } }
 }
 
 /** The other jaw of a gripper, if a finger could go there too. */
@@ -144,11 +142,18 @@ function without(robot: RobotFile, instance: string, was: Mount | null = null): 
   return { ...robot, parts, mounts: robot.mounts.flatMap((m) => (instanceOf(m.port) === instance ? [] : instanceOf(m.to) === instance ? (was ? [was] : []) : [m])) }
 }
 
-/** The robot as it would be if the part had never gone on, keeping every other change made since. */
-export function takeOff(robot: RobotFile, { instance, was, out }: Placed): RobotFile {
-  if (!robot.parts[instance]) return robot
+/**
+ * The robot without the part, keeping every other change made since. If something came in that place on the robot as it
+ * `came`, that goes back, and not another of the person's own parts, which may be somewhere else by now.
+ */
+export function takeOff(robot: RobotFile, { instance, was }: Placed, came: RobotFile): RobotFile {
+  const place = robot.mounts.find((m) => instanceOf(m.port) === instance)?.to
+  if (!place) return robot
   const bare = without(robot, instance, was)
-  return out ? { ...bare, parts: { ...bare.parts, [instanceOf(out.mount.port)]: out.part }, mounts: [...bare.mounts, out.mount] } : bare
+  const first = came.mounts.find((m) => m.to === place)
+  const id = first && instanceOf(first.port)
+  if (!id || bare.parts[id] || bare.mounts.some((m) => m.to === place)) return bare
+  return { ...bare, parts: { ...bare.parts, [id]: came.parts[id]! }, mounts: [...bare.mounts, first] }
 }
 
 /** Where each body is with the robot standing still, from its root. */

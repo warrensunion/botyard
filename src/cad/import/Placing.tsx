@@ -1,6 +1,7 @@
 // Asks where a part goes on the robot, by clicking its faces, and puts it there.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { BenchApi } from '../../app/panel.ts'
+import { assemble } from '../../core/assembly.ts'
 import type { PartFile } from '../../core/format.ts'
 import type { Features } from '../features.ts'
 import { clashes } from './clash.ts'
@@ -32,7 +33,7 @@ export function Placing(props: Props) {
 }
 
 function PlacingOn({ bench, part, twin, features, preview, memory, onDone }: Props & { memory: Memory }) {
-  const { robot, library } = useSyncExternalStore(bench.subscribe, bench.get)
+  const { robot, library, example } = useSyncExternalStore(bench.subscribe, bench.get)
   const [before] = useState(() => memory.get(robot.name))
   const [wanted, setWanted] = useState<Choice>({ to: '', holds: '', base: null, face: null, ...before?.choice, ...(before?.features === features ? {} : { base: null, face: null }) })
   const [asking, setAsking] = useState<'base' | 'face'>('base')
@@ -40,9 +41,9 @@ function PlacingOn({ bench, part, twin, features, preview, memory, onDone }: Pro
   const [paired, setPaired] = useState((placed?.placed.length ?? 2) > 1)
   const [problem, setProblem] = useState<string | null>(null)
 
-  // Starting over gives back a robot that never had this part.
-  const on = placed && robot.parts[placed.placed[0]!.instance]?.part === part.id ? placed : null
-  const bare = on ? on.placed.reduceRight(takeOff, robot) : robot
+  // Starting over gives back a robot that never had this part, and another part can take its place.
+  const on = placed?.placed.some((p) => [part.id, twin?.id].includes(robot.parts[p.instance]?.part)) ? placed : null
+  const bare = on ? on.placed.reduceRight((r, p) => takeOff(r, p, example.robot), robot) : robot
   const holdable = movable(bare, library)
   /** The same choice, without anything this robot doesn't have. */
   const valid = (c: Choice): Choice => {
@@ -73,6 +74,11 @@ function PlacingOn({ bench, part, twin, features, preview, memory, onDone }: Pro
     }
   }
   const takeItOff = () => {
+    try {
+      assemble(bare, library)
+    } catch (e) {
+      return setProblem(`It can’t come off yet. ${(e as Error).message}`)
+    }
     bench.setRobot(bare)
     memory.delete(robot.name)
     setPlaced(null)

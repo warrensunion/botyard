@@ -138,9 +138,10 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
 - **Picking things on the bench.** `arrange` lets a person choose and drag what's in the world. Give it null when the panel is left.
 - **The world.** `setTask` changes the objects around the robot and puts everything back at the start. It's the person's to change, never the AI's. `settle` in
   `src/sim/rest.ts` first stands the changed thing on whatever is under it, the robot included, and takes along what it holds up. Nothing
-  else moves. Other layouts follow the same rule: if one would put something inside or on top of something else, everything moves by less.
+  else moves. Something fixed can't be put inside the robot. A layout that would put one thing inside or on top of another, or start the robot
+  inside something, is drawn again, in the end with smaller moves. With no room at all it's Layout 0.
 - **Changes last until the page is reloaded.** Each example is kept as it was left while another is open, with its own copy of any part of
-  the person's that's on its robot, because the places a part is held by are marked on the part. A program still compiling is dropped when
+  the person's that's on its robot, because the places a part is held by are marked on the part. Taking one off puts back what the example came with there. A program still compiling is dropped when
   something else goes on the bench.
 
 ## CAD

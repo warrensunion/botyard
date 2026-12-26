@@ -53,13 +53,12 @@ face, Drill here, click again for the second hole. **We counted these ourselves.
 
 ## What the reviews found
 
-An agent that didn't write the code used the app twice and found 21 faults: designs that could be lost, files that froze or blanked the page,
-things starting inside each other, and one part breaking another example's robot. All are fixed but one: the task's sentence still says "soup
+An agent that didn't write the code used the app three times and found 29 faults: designs that could be lost, files that froze or blanked the page,
+things starting inside each other or the robot, and one part breaking another example's robot. All are fixed but one: the task's sentence still says "soup
 can" after you swap the can, with a line under it saying what's there instead. Each fix that could be tested outside the page has a test.
 
 ## Not there, or not checked
 
 - Imported parts, and where your parts go on a robot, are gone when the page is reloaded. Designs are kept.
-- A thing that's hollow underneath, such as an arch, is taken as filled when it's put down over something.
 - A new part put on the robot can start inside something in the world.
 - Not checked: frame rate, touch screens, two tabs changing one design at once.

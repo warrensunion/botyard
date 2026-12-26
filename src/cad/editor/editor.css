@@ -4,7 +4,7 @@
 .workshop h3 { font-size: 13px; font-weight: 650; }
 .workshop .hint { font-size: 13px; }
 .workshop .link { height: auto; padding: 0; border: 0; background: none; color: var(--mat); text-decoration: underline; text-underline-offset: 2px; }
-.workshop .import-error { padding: 10px 12px; border-radius: 6px; background: #fbe9e7; color: var(--fault); }
+.workshop .import-error, .world .import-error { padding: 10px 12px; border-radius: 6px; background: #fbe9e7; color: var(--fault); }
 .workshop .tick { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
 .workshop .tick input, .tool-bar .tick input { accent-color: var(--mat); }
 .editor-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

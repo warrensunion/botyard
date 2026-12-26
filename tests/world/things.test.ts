@@ -8,7 +8,7 @@ import { boundsOf, stand } from '../../src/core/bounds.ts'
 import { RobotFile, TaskFile } from '../../src/core/format.ts'
 import { DENSITY } from '../../src/core/materials.ts'
 import { LIBRARY } from '../../src/parts/library.ts'
-import { robotAt, settle, type Moved } from '../../src/sim/rest.ts'
+import { inside, robotAt, settle, type Moved } from '../../src/sim/rest.ts'
 import { Simulation, vary } from '../../src/sim/simulation.ts'
 import { program, readJson } from '../bench.ts'
 
@@ -244,6 +244,40 @@ describe('what a thing rests on', () => {
     expect(bottoms(edit(on, 'shelf', (o) => stand(o, 0)))).toEqual({ a: 0.03, shelf: 0 })
   })
 
+  it('can be the floor under an arch', () => {
+    // Two legs and a top, 60 mm high inside, all one thing.
+    const leg = (y: number) => ({ ...plain('box', empty).shape, size: [0.03, 0.02, 0.06] as [number, number, number], pos: [0, y, -0.01] as [number, number, number] })
+    const arch: Thing = stand({ ...box('arch', 1.5), shape: { ...plain('box', empty).shape, size: [0.03, 0.12, 0.02], pos: [0, 0, 0.03] } as Thing['shape'], more: [leg(0.05), leg(-0.05)] as Thing['more'] })
+    const t = { ...empty, objects: [box('a', 1), arch] }
+    expect(bottoms(edit(t, 'arch', drag(1, 0)))).toEqual({ a: 0, arch: 0 })
+    expect(bottoms(edit(t, 'arch', drag(1, 0.05)))).toEqual({ a: 0, arch: 0.03 })
+  })
+
+  it('doesn’t change when something on it is fixed, let go, or used instead of it', () => {
+    // The can has rims, so what lies on it is lower than its highest point.
+    const can = read('lift-can')
+    const [x, y] = find(can, 'can').pos
+    const t = drop(can, at(plain('box', can), x, y))
+    expect(bottom(t, 'box')).toBeGreaterThan(0.06)
+    const fixed = edit(t, 'box', (o) => weigh(o, null))
+    expect(find(fixed, 'can')).toBe(find(can, 'can'))
+    expect(bottoms(edit(fixed, 'box', (o) => loosen(o)))).toEqual(bottoms(t))
+
+    const block = find(wood, 'block')
+    const on = drop(wood, at(plain('box', wood), block.pos[0], block.pos[1]))
+    expect(bottom(on, 'box')).toBeCloseTo(boundsOf(block)[1][2], 5)
+    const used = settle(swap(on, 'block', 'box'), [], { id: 'box', was: on, instead: 'block' })
+    expect(bottom(used, 'box')).toBeCloseTo(0, 9)
+    expect(settle(used, [])).toBe(used)
+  })
+
+  it('is still the shelf, for something tipped over on it', () => {
+    const shelf = weigh(box('shelf', 1, 0, 0.1), null)
+    const t = drop({ ...empty, objects: [shelf] }, stand({ ...at(plain('cylinder', empty), 1, 0) }, 0.13))
+    expect(bottom(t, 'cylinder')).toBeCloseTo(0.13, 5)
+    expect(bottom(edit(t, 'cylinder', tip), 'cylinder')).toBeCloseTo(0.13, 5)
+  })
+
   it('is the floor for things exactly side by side, at any angle', () => {
     let hops = 0
     for (let i = 0; i < 200; i++) {
@@ -288,6 +322,30 @@ describe('what a thing rests on', () => {
     // It still moves nearly every time, and only the block does.
     expect(plainly.filter((v) => v !== t).length).toBeGreaterThan(80)
     for (const v of plainly) expect(find(v, 'box')).toBe(find(t, 'box'))
+    // Even touching the block, it leaves room for different layouts.
+    const touching = change(t, 'box', at(find(t, 'box'), high[0] + 0.02, (low[1] + high[1]) / 2))
+    expect(new Set(Array.from({ length: 100 }, (_, seed) => vary(touching, seed, robot).objects[0]!.pos.join())).size).toBe(100)
+  })
+
+  it('leaves the robot clear of fixed things in every layout', async () => {
+    const robot = robotOf('wall-stopper')
+    const post = weigh(stand(resize(at(plain('box', wall), wall.start.pos[0] + 0.2, wall.start.pos[1]), [0.05, 0.1, 0.05])), null)
+    const t = add(wall, post)
+    const within = (v: TaskFile) => inside(find(v, 'box'), robotAt(robot, v.start))
+    expect(within(t)).toBe(false)
+    expect(inside(at(post, wall.start.pos[0] + 0.1, wall.start.pos[1]), robotAt(robot, wall.start))).toBe(true)
+    const layouts = Array.from({ length: 99 }, (_, i) => vary(t, i + 1, robot))
+    expect(layouts.filter(within)).toEqual([])
+    expect(new Set(layouts.map((v) => v.start.pos.join())).size).toBe(99)
+    // The layout that used to throw the robot 12 m.
+    const sim = await Simulation.create({ robot: robot.robot, task: valid(t), library: LIBRARY, programs: { uno: program('examples/wall-stopper/wall-stopper.hex') }, seed: 72 })
+    let fastest = 0
+    for (let i = 0; i < 20; i++) {
+      sim.run(0.01)
+      fastest = Math.max(fastest, sim.physics.speed(robot.bodies[0]!.name))
+    }
+    expect(fastest).toBeLessThan(0.5)
+    sim.dispose()
   })
 })
 
