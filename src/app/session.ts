@@ -217,7 +217,7 @@ export class Session implements BenchApi {
       const response = await fetch('/api/compile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source: sketch }) })
       if (this.state.example !== example) return
       const isJson = response.headers.get('content-type')?.includes('application/json')
-      if (!isJson) return failed('There is no compiler here. Run botyard on your own computer to change the code.')
+      if (!isJson) return failed('There is no compiler here. Run RoboRig on your own computer to change the code.')
       const result = await response.json()
       if (!response.ok) return failed(result.error)
       if (!result.ok) return failed(`${result.diagnostics.length === 1 ? 'One error' : `${result.diagnostics.length} errors`}. The robot still has the last program that worked.`, result.diagnostics)
@@ -225,7 +225,7 @@ export class Session implements BenchApi {
       this.set({ uploaded: sketch, build: { state: 'built', flashBytes: result.flashBytes, ramBytes: result.ramBytes } })
       this.load(true)
     } catch {
-      failed('Could not reach the compiler. Is the botyard server still running?')
+      failed('Could not reach the compiler. Is the RoboRig server still running?')
     }
   }
 

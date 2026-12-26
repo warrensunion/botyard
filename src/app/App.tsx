@@ -48,7 +48,7 @@ function Workbench({ session }: { session: Session }) {
         <div className="stage">
           <Stage session={session} picked={picked} onPick={pick} />
           <div className="masthead">
-            <h1>botyard</h1>
+            <h1>RoboRig</h1>
             <nav aria-label="Examples">
               {EXAMPLES.map((e) => (
                 <button key={e.id} type="button" aria-current={e.id === state.example.id ? 'page' : undefined} onClick={() => (setPicked(null), session.choose(e.id))}>{e.name}</button>

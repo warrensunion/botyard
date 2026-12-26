@@ -32,7 +32,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (!folder || !out || !values.title || !values.made) throw new Error('Give a session folder, an output file, --title and --made')
   const { robot, task } = JSON.parse(readFileSync(join(folder, 'run-1.json'), 'utf8')) as { robot: string; task: string }
   const recording: Recording = {
-    format: 'botyard.recording/1', title: values.title,
+    format: 'roborig.recording/1', title: values.title,
     ask: values.ask ?? (JSON.parse(readFileSync(join(REPO, task), 'utf8')) as { ask: string }).ask,
     example: basename(dirname(robot)), made: values.made, events: eventsOf(folder), programs: programsOf(folder),
   }

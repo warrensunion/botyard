@@ -10,7 +10,7 @@ const G = 9.81
 
 /** A heavy stand with two rubber pads that slide towards each other, geared so they move together. Pads meet the block at ±15 mm. */
 const clamp = PartFile.parse({
-  format: 'botyard.part/1', id: 'clamp', name: 'Clamp', category: 'gripper', summary: 'Test clamp', sources: {},
+  format: 'roborig.part/1', id: 'clamp', name: 'Clamp', category: 'gripper', summary: 'Test clamp', sources: {},
   bodies: [
     { id: 'stand', mass: est(50), shapes: [{ type: 'box', size: [0.1, 0.3, 0.1], pos: [-0.2, 0, 0.05] }] },
     ...['left', 'right'].map((id, i) => ({
@@ -28,10 +28,10 @@ const box: Shape = { type: 'box', size: [0.03, 0.03, 0.05], pos: [0, 0, 0], quat
 const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z): [number, number, number] => [x * 0.015, y * 0.015, z * 0.025])))
 const MASS = 0.03
 
-const room = { format: 'botyard.task/1', id: 'hold', title: '', ask: '', timeLimit: 1, start: { pos: [0, 0, 0] }, goals: [{ type: 'moved', atLeast: 1 }] }
+const room = { format: 'roborig.task/1', id: 'hold', title: '', ask: '', timeLimit: 1, start: { pos: [0, 0, 0] }, goals: [{ type: 'moved', atLeast: 1 }] }
 
 async function scene(blockAt: [number, number, number], also: object[] = []) {
-  const robot = RobotFile.parse({ format: 'botyard.robot/1', name: 'Clamp', root: 'clamp', parts: { clamp: { part: 'clamp' } }, mounts: [], wires: [] })
+  const robot = RobotFile.parse({ format: 'roborig.robot/1', name: 'Clamp', root: 'clamp', parts: { clamp: { part: 'clamp' } }, mounts: [], wires: [] })
   const assembly = assemble(robot, new Map([['clamp', clamp]]))
   const { objects } = TaskFile.parse({ ...room, objects: [{ id: 'block', shape: box, mass: MASS, material: 'wood', pos: blockAt }, ...also] })
   const xml = writeModel(assembly, new Map(), { timestep: 0.001, start: { pos: [0, 0, 0], yaw: 0 }, objects })
@@ -96,12 +96,12 @@ describe('grip', () => {
 describe('a mesh made of points', () => {
   it('stands exactly as the same shape made from a box does', async () => {
     const part = (shape: unknown) => PartFile.parse({
-      format: 'botyard.part/1', id: 'brick', name: 'Brick', category: 'custom', summary: 'Test shape', sources: {},
+      format: 'roborig.part/1', id: 'brick', name: 'Brick', category: 'custom', summary: 'Test shape', sources: {},
       bodies: [{ id: 'body', mass: est(0.1), com: [0, 0, 0], inertia: [3e-5, 3e-5, 2e-5, 0, 0, 0], shapes: [shape] }],
     })
     const heights: number[] = []
     for (const shape of [box, { type: 'mesh', hulls: [corners] }]) {
-      const robot = RobotFile.parse({ format: 'botyard.robot/1', name: 'Brick', root: 'brick', parts: { brick: { part: 'brick' } }, mounts: [], wires: [] })
+      const robot = RobotFile.parse({ format: 'roborig.robot/1', name: 'Brick', root: 'brick', parts: { brick: { part: 'brick' } }, mounts: [], wires: [] })
       const assembly = assemble(robot, new Map([['brick', part(shape)]]))
       const e = new MujocoEngine(await loadEngine(), writeModel(assembly, new Map(), { timestep: 0.001, start: { pos: [0, 0, 0.02], yaw: 0 }, objects: [] }), ['brick.body'], [], [])
       for (let i = 0; i < 1000; i++) e.step()
@@ -117,10 +117,10 @@ describe('surfaces', () => {
   /** A block on a tilted robot plate that says nothing about its material, or on the floor. */
   const slide = async (friction: number, on: 'floor' | 'robot') => {
     const plate = PartFile.parse({
-      format: 'botyard.part/1', id: 'plate', name: 'Plate', category: 'structure', summary: 'Test plate', sources: {},
+      format: 'roborig.part/1', id: 'plate', name: 'Plate', category: 'structure', summary: 'Test plate', sources: {},
       bodies: [{ id: 'plate', mass: est(50), shapes: [{ type: 'box', size: [1, 1, 0.1], pos: [0, 0, 0.05] }] }],
     })
-    const robot = RobotFile.parse({ format: 'botyard.robot/1', name: 'Plate', root: 'plate', parts: { plate: { part: 'plate' } }, mounts: [], wires: [] })
+    const robot = RobotFile.parse({ format: 'roborig.robot/1', name: 'Plate', root: 'plate', parts: { plate: { part: 'plate' } }, mounts: [], wires: [] })
     const assembly = assemble(robot, new Map([['plate', plate]]))
     const { objects } = TaskFile.parse({ ...room, objects: [{ id: 'block', shape: box, mass: MASS, friction, pos: on === 'robot' ? [0, 0, 0.125] : [2, 0, 0.025] }] })
     // A sideways pull of a fifth of gravity, by tilting gravity itself.

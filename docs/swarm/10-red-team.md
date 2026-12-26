@@ -1,6 +1,6 @@
 # 10 Red team
 
-Break everything the other jobs built, and look for places where botyard cheats. Run this last.
+Break everything the other jobs built, and look for places where RoboRig cheats. Run this last.
 
 **Your files:** `tests/attacks/`. Don't fix anything. Report it.
 

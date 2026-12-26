@@ -1,5 +1,5 @@
 {
-  "format": "botyard.example/1",
+  "format": "roborig.example/1",
   "name": "Wall stopper",
   "task": "stop-before-wall",
   "order": 1

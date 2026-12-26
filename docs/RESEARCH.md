@@ -1,6 +1,6 @@
 # Research
 
-What we looked up before designing botyard, and what it changed. Read on December 22, 2026, unless a line says
+What we looked up before designing RoboRig, and what it changed. Read on December 22, 2026, unless a line says
 otherwise.
 
 Eight agents each took a topic and read primary sources. Two more then tried to disprove the 72 claims the design leans
@@ -158,11 +158,11 @@ called the behaviour intended.
 - **[planegcs](https://github.com/tektyra-labs/planegcs) 1.3.0** solves sketches. It's FreeCAD's solver, and it reports
   what's over- or under-constrained.
 - **[manifold-3d](https://github.com/elalish/manifold) 4.0.0** checks and repairs meshes.
-- **Avoid** SolveSpace's `slvs` (GPL-3) and `brepkit-wasm` (AGPL-3). Either would decide botyard's licence for us.
+- **Avoid** SolveSpace's `slvs` (GPL-3) and `brepkit-wasm` (AGPL-3). Either would decide RoboRig's licence for us.
 - **Units:** STEP and 3MF say theirs, GLB is always metres, STL and OBJ don't say, so ask. three.js reads the unit in a 3MF
   file but never applies it.
 - **Gears:** write the tooth shape ourselves. It's a page of maths.
-- **Licences:** botyard can be MIT. **Corrected:** the LGPL files need more than a notice. Serve each `.wasm` as its own
+- **Licences:** RoboRig can be MIT. **Corrected:** the LGPL files need more than a notice. Serve each `.wasm` as its own
   file that people can replace, with the licence text and the exact matching source. That's our reading, not legal advice.
 
 ## 7. From a CAD part to a physical one

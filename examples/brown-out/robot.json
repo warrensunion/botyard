@@ -1,5 +1,5 @@
 {
-  "format": "botyard.robot/1",
+  "format": "roborig.robot/1",
   "name": "Brown-out",
   "notes": "The wall stopper with four half-used AA cells instead of its lithium pack.",
   "root": "chassis",

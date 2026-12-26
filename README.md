@@ -1,4 +1,4 @@
-# botyard
+# RoboRig
 
 A browser sandbox where you build a robot from real components, tell an AI what it should do, and watch it try.
 

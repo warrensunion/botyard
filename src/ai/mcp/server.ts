@@ -26,12 +26,12 @@ const { values, positionals } = parseArgs({
 const setup = readSetup(positionals[0] ?? 'examples/wall-stopper', values.sketch ? readFileSync(values.sketch, 'utf8') : values.blank ? BLANK : undefined)
 const save = values.save ? resolve(values.save) : join(REPO, 'runs', 'sessions', new Date().toISOString().slice(0, 19).replaceAll(':', '-'))
 const lab = new Lab({ setup, seal: sealFiles(setup.root, { task: setup.taskFile, robot: setup.robotFile }), save })
-console.error(`botyard: ${setup.robot.name}, saving to ${save}`)
+console.error(`RoboRig: ${setup.robot.name}, saving to ${save}`)
 
 const READS: ReadonlySet<ToolName> = new Set(['read_build', 'list_pins', 'read_telemetry', 'read_serial', 'camera_frame', 'check_goal'])
 
 serveStdio(() => {
-  const server = new McpServer({ name: 'botyard', version: '0.1.0' }, {
+  const server = new McpServer({ name: 'roborig', version: '0.1.0' }, {
     instructions: 'A robot in a physics simulator, run by real Arduino firmware on an emulated chip. Write the firmware that does the task. Start with read_build, then write_firmware, compile, run, look at what happened, and fix it. Before you say it works, use check_goal with trials, because each layout is different.',
   })
   for (const name of Object.keys(TOOLS) as ToolName[]) {
@@ -47,4 +47,4 @@ serveStdio(() => {
     })
   }
   return server
-}, { onerror: (error) => console.error(`botyard: ${error.message}`) })
+}, { onerror: (error) => console.error(`RoboRig: ${error.message}`) })

@@ -1,5 +1,5 @@
 // GLB files, read and written without a graphics library, so a worker, a test and the 3D view can all use this.
-// A GLB is in metres with y up. botyard has z up, so both directions turn the shape.
+// A GLB is in metres with y up. RoboRig has z up, so both directions turn the shape.
 import { Problem, TOO_DETAILED } from './problem.ts'
 import type { TriMesh } from './solid.ts'
 
@@ -19,7 +19,7 @@ export function writeGlb({ positions, indices }: TriMesh): Uint8Array {
     }
   }
   const json = new TextEncoder().encode(JSON.stringify({
-    asset: { version: '2.0', generator: 'botyard' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    asset: { version: '2.0', generator: 'RoboRig' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
     accessors: [{ bufferView: 0, componentType: 5126, count, type: 'VEC3', min: lo, max: hi }, { bufferView: 1, componentType: 5125, count: indices.length, type: 'SCALAR' }],
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: points.byteLength }, { buffer: 0, byteOffset: points.byteLength, byteLength: indices.byteLength }],
@@ -108,7 +108,7 @@ export function readGlb(bytes: Uint8Array, mostTriangles = Infinity): TriMesh {
     const a = gltf.accessors?.[index]
     const v = a?.bufferView === undefined ? undefined : gltf.bufferViews?.[a.bufferView]
     const size = a && SIZE[a.componentType]
-    if (!a || !v || !size || a.sparse || !bin || gltf.buffers?.[v.buffer]?.uri !== undefined || v.buffer !== 0) throw new Problem('This GLB keeps its shape in a way botyard can’t read. Export it again as one plain GLB file')
+    if (!a || !v || !size || a.sparse || !bin || gltf.buffers?.[v.buffer]?.uri !== undefined || v.buffer !== 0) throw new Problem('This GLB keeps its shape in a way RoboRig can’t read. Export it again as one plain GLB file')
     const stride = v.byteStride ?? size * width
     const start = (v.byteOffset ?? 0) + (a.byteOffset ?? 0)
     if (!(a.count >= 0) || !(start >= 0) || !(stride > 0) || start + (a.count - 1) * stride + size * width > bin.length) throw new Problem('This GLB is damaged: part of the shape is missing')

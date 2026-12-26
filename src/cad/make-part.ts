@@ -1,4 +1,4 @@
-// Turns a solid into a part file, which is all the rest of botyard ever sees of it.
+// Turns a solid into a part file, which is all the rest of RoboRig ever sees of it.
 import { PartFile, type Material, type Shape, type Vec3 } from '../core/format.ts'
 import { DENSITY, MATERIAL_SOURCES } from '../core/materials.ts'
 import type { z } from 'zod'
@@ -28,7 +28,7 @@ export function makePart(p: NewPart): PartFile {
   const source = MATERIAL_SOURCES[density.source]
   const look = { ...(p.color ? { color: p.color } : {}), ...(p.finish ? { finish: p.finish } : {}) }
   return PartFile.parse({
-    format: 'botyard.part/1',
+    format: 'roborig.part/1',
     id: p.id,
     name: p.name,
     category: 'custom',

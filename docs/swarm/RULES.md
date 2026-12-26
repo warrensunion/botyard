@@ -1,6 +1,6 @@
 # Rules for every job
 
-Other sessions are building other parts of botyard right now, each in its own copy of the repo (a git worktree). These rules keep the
+Other sessions are building other parts of RoboRig right now, each in its own copy of the repo (a git worktree). These rules keep the
 copies easy to merge, and keep this laptop usable.
 
 **Start**
@@ -24,7 +24,7 @@ copies easy to merge, and keep this laptop usable.
 - Anything over two minutes goes in the background. Sweeps, benchmarks and speed tests go through the lock all the projects share:
   `npm run heavy -- node scripts/speed.ts`.
 - Before you trust a speed, check how busy the computer was. `scripts/speed.ts` prints it. Give the "per CPU-second" figure too.
-- To see the app, use the `botyard` entry in `.claude/launch.json`. It picks a free port. Stop it when you're done looking.
+- To see the app, use the `roborig` entry in `.claude/launch.json`. It picks a free port. Stop it when you're done looking.
 
 **Real, not faked**
 - Things move only because a motor's solved current pushed on a joint. Never set a position or speed, never join two bodies to hold

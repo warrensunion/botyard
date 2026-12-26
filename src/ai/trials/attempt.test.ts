@@ -11,7 +11,7 @@ import { pretendModel } from './pretend-model.ts'
 const SKETCH = 'void setup() {\n}\n\nvoid loop() {\n  delay(5);\n}\n'
 let folder: string
 beforeAll(() => {
-  folder = mkdtempSync(join(tmpdir(), 'botyard-attempt-'))
+  folder = mkdtempSync(join(tmpdir(), 'roborig-attempt-'))
   writeFileSync(join(folder, 'script.json'), JSON.stringify([{ say: 'Reading it first.' }, { tool: 'read_build', input: {} }, { tool: 'write_firmware', input: { board: 'uno', source: SKETCH } }, { tool: 'read_serial', input: { runId: 'run-9' } }]))
 })
 afterAll(() => rmSync(folder, { recursive: true, force: true }))
@@ -26,7 +26,7 @@ describe('what Claude is started with', () => {
     const args = claudeArgs('Drive.', 'c.json', { model: 'opus', maxTurns: 9 })
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2)).toEqual(['--tools', ''])
     expect(args).toContain('--strict-mcp-config')
-    expect(args.join(' ')).toContain('--allowedTools mcp__botyard__* --permission-mode dontAsk')
+    expect(args.join(' ')).toContain('--allowedTools mcp__roborig__* --permission-mode dontAsk')
     // This one insists on an API key, which would be billed.
     expect(args).not.toContain('--bare')
   })
@@ -38,10 +38,10 @@ describe('what Claude is started with', () => {
   })
 
   it('is refused if the tools or the bill are wrong', () => {
-    const tools = Object.keys(TOOLS).map((name) => `mcp__botyard__${name}`)
+    const tools = Object.keys(TOOLS).map((name) => `mcp__roborig__${name}`)
     expect(badStart({ type: 'system', tools, apiKeySource: 'none' }, false)).toBeNull()
     expect(badStart({ type: 'system', tools: [...tools, 'Read'] }, false)).toMatch(/shouldn't have: Read/)
-    expect(badStart({ type: 'system', tools: tools.slice(1) }, false)).toMatch(/without our tools: mcp__botyard__read_build/)
+    expect(badStart({ type: 'system', tools: tools.slice(1) }, false)).toMatch(/without our tools: mcp__roborig__read_build/)
     expect(badStart({ type: 'system', tools, apiKeySource: 'ANTHROPIC_API_KEY' }, false)).toMatch(/bill an API key/)
     expect(badStart({ type: 'system', tools }, false)).toMatch(/didn't say/)
   })
@@ -93,8 +93,8 @@ describe('the attempts command', () => {
 
 it('has a pretend model that answers from a recording, one turn at a time', async () => {
   const model = await pretendModel([{ type: 'text', text: 'Look.' }, { type: 'tool', id: 'a', name: 'read_build', input: {} }, { type: 'result', id: 'a', result: { ok: true, text: 'x' } }, { type: 'text', text: 'Bye.' }])
-  const ask = async () => (await (await fetch(`${model.url}/v1/messages`, { method: 'POST', body: JSON.stringify({ model: 'm', messages: [], tools: [{ name: 'mcp__botyard__run' }] }) })).json()) as { stop_reason: string; content: { type: string }[] }
-  expect(await ask()).toMatchObject({ stop_reason: 'tool_use', content: [{ type: 'text', text: 'Look.' }, { type: 'tool_use', name: 'mcp__botyard__read_build' }] })
+  const ask = async () => (await (await fetch(`${model.url}/v1/messages`, { method: 'POST', body: JSON.stringify({ model: 'm', messages: [], tools: [{ name: 'mcp__roborig__run' }] }) })).json()) as { stop_reason: string; content: { type: string }[] }
+  expect(await ask()).toMatchObject({ stop_reason: 'tool_use', content: [{ type: 'text', text: 'Look.' }, { type: 'tool_use', name: 'mcp__roborig__read_build' }] })
   expect(await ask()).toMatchObject({ stop_reason: 'end_turn', content: [{ text: 'Bye.' }] })
   model.close()
 })

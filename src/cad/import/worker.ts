@@ -23,6 +23,6 @@ onmessage = async ({ data }: MessageEvent<ToImporter>) => {
   } catch (e) {
     const ours = !(e instanceof Problem)
     if (ours) console.error(e)
-    reply({ type: 'failed', ours, message: ours ? 'botyard couldn’t make sense of this file. Try exporting it again, or as a different kind of file' : (e as Error).message })
+    reply({ type: 'failed', ours, message: ours ? 'RoboRig couldn’t make sense of this file. Try exporting it again, or as a different kind of file' : (e as Error).message })
   }
 }

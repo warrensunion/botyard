@@ -1,6 +1,6 @@
 # Spec
 
-How the pieces of botyard fit together. The types in the code are the real definition. This says what they mean, who owns
+How the pieces of RoboRig fit together. The types in the code are the real definition. This says what they mean, who owns
 what, and the rules a type can't express.
 
 ## The loop
@@ -104,7 +104,7 @@ A part with a `model` gets one `Device` (`src/core/device.ts`), made by the func
 - read and drive digital wires
 - schedule something for an exact moment
 - read its own joints and cast rays, for sensors. A ray says how far, at what angle, and how light the surface is
-- **push on its own joints.** This is the only way anything in botyard moves.
+- **push on its own joints.** This is the only way anything in RoboRig moves.
 
 `push` is for motors, and its size must come from a current that was solved. A part never sets a position or a speed, and never
 joins two bodies. If a job seems to need that, the answer is a missing motor model, not a new method.
@@ -135,7 +135,7 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
 
 - `loadKernel`, `massOf` and `meshOf` in `src/cad/kernel.ts` wrap the kernel. It loads only when someone needs it.
 - `makePart` in `src/cad/make-part.ts` turns a solid into a part file. Import and the shape editor both end there, so the rest of
-  botyard never sees CAD.
+  RoboRig never sees CAD.
 - **Without `hulls`, `makePart` makes one lump with every hollow filled in.** A notch, hole or gear tooth only exists if you pass convex
   pieces that leave it open. `piecesOf` in `src/cad/pieces.ts` makes those: 32 at most, and it says how far out they are.
 - An opening that shuts looks fine on screen, so `piecesOf` measures for it (`src/cad/intrusion.ts`) and gives the width as `blocked`.

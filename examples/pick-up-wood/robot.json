@@ -1,5 +1,5 @@
 {
-  "format": "botyard.robot/1",
+  "format": "roborig.robot/1",
   "name": "Pick up the wood",
   "notes": "A desk arm: three MG996R servos turn it, raise it and bend it, and a gripper with rubber jaws holds things by squeezing. The distance sensor turns with the arm.",
   "root": "base",

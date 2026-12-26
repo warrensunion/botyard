@@ -2,7 +2,7 @@
 import type { ChatEvent } from './chat/model.ts'
 
 export interface Recording {
-  format: 'botyard.recording/1'
+  format: 'roborig.recording/1'
   title: string
   /** What the person asked for. */
   ask: string

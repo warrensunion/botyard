@@ -27,7 +27,7 @@ function world() {
 
 const object = (id: string) => ({ id, shape: { type: 'box', size: [0.03, 0.03, 0.03] }, pos: [0, 0, 0] })
 const task = TaskFile.parse({
-  format: 'botyard.task/1', id: 'pick', title: 'Pick', ask: 'Put the block in the bin', timeLimit: 10, start: { pos: [0, 0, 0] }, objects: [object('block'), object('bin')],
+  format: 'roborig.task/1', id: 'pick', title: 'Pick', ask: 'Put the block in the bin', timeLimit: 10, start: { pos: [0, 0, 0] }, objects: [object('block'), object('bin')],
   goals: [
     { type: 'lifted', object: 'block', atLeast: 0.05, for: 0.5 },
     { type: 'inside', object: 'block', of: 'bin', min: [-0.05, -0.02, 0], max: [0.05, 0.02, 0.08] },

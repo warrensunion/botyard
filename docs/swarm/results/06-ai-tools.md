@@ -5,8 +5,8 @@ find the block and put it in the bin. One try each, and both solved. With the ar
 
 ## Try it
 
-- **In Claude Code:** open this repo. `.mcp.json` offers the `botyard` tools, with the wall stopper and an empty sketch. Set
-  `BOTYARD_ROBOT=examples/pick-up-wood` for another robot.
+- **In Claude Code:** open this repo. `.mcp.json` offers the `roborig` tools, with the wall stopper and an empty sketch. Set
+  `ROBORIG_ROBOT=examples/pick-up-wood` for another robot.
 - **How often a sketch works:** `npm run -s heavy -- node src/ai/trials/trials.ts examples/wall-stopper --count 50`. Stop it whenever you
   like; the same command carries on.
 - **What the AI saw:** every session is saved in `runs/sessions/`: each call, sketch and compiled program.

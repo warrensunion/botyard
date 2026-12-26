@@ -79,7 +79,7 @@ for (let i = 1; i <= tries; i++) {
   const a = await attempt({ claude: values.claude, robot, ask: setup.task.ask, folder: here, model: values.model, maxTurns, timeoutMs: minutes * 60_000, ...(model ? { pretendUrl: model.url } : {}) })
   model?.close()
   const recording: Recording = {
-    format: 'botyard.recording/1', title: setup.task.title, ask: setup.task.ask, example: basename(robot),
+    format: 'roborig.recording/1', title: setup.task.title, ask: setup.task.ask, example: basename(robot),
     made: script ? 'A rehearsal with a pretend model.' : `Claude Code with ${values.model}, on its own from one sentence.`, events: a.events, programs: programsOf(session),
   }
   writeFileSync(join(here, 'recording.json'), JSON.stringify(recording, null, 1))

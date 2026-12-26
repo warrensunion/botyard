@@ -40,7 +40,7 @@ export interface Imported {
 export interface Wasm { kernel?: string; manifold?: string }
 
 export const MOST_BYTES = 50e6
-const CAN_READ = 'botyard reads STEP, STL, 3MF and GLB files'
+const CAN_READ = 'RoboRig reads STEP, STL, 3MF and GLB files'
 
 export function kindOf(name: string, bytes: Uint8Array): Kind {
   const start = new TextDecoder('latin1').decode(bytes.subarray(0, 2000))
@@ -75,7 +75,7 @@ export async function openFile(name: string, bytes: Uint8Array, wasm: Wasm = {})
   return kind === 'step' ? openStep(bytes, wasm) : openMesh(kind, bytes)
 }
 
-export const tooBig = (bytes: number) => new Problem(`This file is ${Math.round(bytes / 1e6)} MB, and the most botyard can take is ${MOST_BYTES / 1e6} MB. Export it with less detail`)
+export const tooBig = (bytes: number) => new Problem(`This file is ${Math.round(bytes / 1e6)} MB, and the most RoboRig can take is ${MOST_BYTES / 1e6} MB. Export it with less detail`)
 
 function openMesh(kind: 'stl' | '3mf' | 'glb', bytes: Uint8Array): Opened {
   const raw = readMesh(kind, bytes)

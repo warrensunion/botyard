@@ -8,7 +8,7 @@ import { REPO } from '../src/ai/lab/setup.ts'
 const FILES = ['tasks', 'parts', 'examples', 'src/core', 'src/sim']
 
 export function checkout(): { root: string; git: (...args: string[]) => string; remove: () => void } {
-  const root = mkdtempSync(join(tmpdir(), 'botyard-seal-'))
+  const root = mkdtempSync(join(tmpdir(), 'roborig-seal-'))
   for (const file of FILES) {
     mkdirSync(dirname(join(root, file)), { recursive: true })
     cpSync(join(REPO, file), join(root, file), { recursive: true })

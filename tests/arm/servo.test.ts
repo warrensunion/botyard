@@ -9,7 +9,7 @@ const UP = [1, 0, 0, 0]
 /** Port kinds start with these. */
 const SIZES = ['servo', 'servo-micro']
 const stand = PartFile.parse({
-  format: 'botyard.part/1', id: 'stand', name: 'Servo stand', category: 'structure', summary: 'Holds a servo upright', sources: {},
+  format: 'roborig.part/1', id: 'stand', name: 'Servo stand', category: 'structure', summary: 'Holds a servo upright', sources: {},
   bodies: [{ id: 'block', mass: est(5), shapes: [{ type: 'box', size: [0.08, 0.04, 0.04], pos: [0, 0, 0.02] }] }],
   ports: [{ id: 'base', body: 'block', kind: 'flat', pos: [0, 0, 0], quat: [0, 1, 0, 0] },
     ...SIZES.map((size) => ({ id: size, body: 'block', kind: `${size}-mount`, pos: [0, 0, 0.04], quat: UP }))],
@@ -17,7 +17,7 @@ const stand = PartFile.parse({
 /** So heavy that the servo barely moves it, so its slow speed-up shows the stall torque. */
 const INERTIA = 1
 const disc = PartFile.parse({
-  format: 'botyard.part/1', id: 'disc', name: 'Heavy disc', category: 'wheel', summary: 'Load', sources: {},
+  format: 'roborig.part/1', id: 'disc', name: 'Heavy disc', category: 'wheel', summary: 'Load', sources: {},
   bodies: [{ id: 'disc', mass: est(20), com: [0, 0, 0], inertia: [INERTIA, INERTIA, INERTIA], shapes: [{ type: 'cylinder', radius: 0.04, length: 0.01, collide: false }] }],
   ports: SIZES.map((size) => ({ id: size, body: 'disc', kind: `${size}-horn`, pos: [0, 0, 0], quat: [0, 1, 0, 0] })),
 })

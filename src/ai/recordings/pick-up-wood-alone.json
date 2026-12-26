@@ -1,5 +1,5 @@
 {
- "format": "botyard.recording/1",
+ "format": "roborig.recording/1",
  "title": "Put the wood in the bin",
  "ask": "Find the wooden block, pick it up and put it in the blue bin.",
  "example": "pick-up-wood",

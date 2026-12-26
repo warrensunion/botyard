@@ -44,7 +44,7 @@ export class McpClient {
 
   static async start(command: string, args: readonly string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<McpClient> {
     const client = new McpClient(command, args, options)
-    await client.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'botyard-test', version: '0' } })
+    await client.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'roborig-test', version: '0' } })
     client.tell('notifications/initialized')
     return client
   }

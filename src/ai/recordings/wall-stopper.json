@@ -1,5 +1,5 @@
 {
- "format": "botyard.recording/1",
+ "format": "roborig.recording/1",
  "title": "Stop before the wall",
  "ask": "Drive forward and stop before you hit the wall.",
  "example": "wall-stopper",

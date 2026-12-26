@@ -121,7 +121,7 @@ export const Pin = z.strictObject({
 })
 
 export const PartFile = z.strictObject({
-  format: z.literal('botyard.part/1'),
+  format: z.literal('roborig.part/1'),
   id: Id,
   name: z.string(),
   category: z.enum(['structure', 'board', 'driver', 'motor', 'servo', 'wheel', 'sensor', 'power', 'transmission', 'gripper', 'repulsor', 'custom']),
@@ -166,7 +166,7 @@ export const PartFile = z.strictObject({
 export type PartFile = z.infer<typeof PartFile>
 
 export const RobotFile = z.strictObject({
-  format: z.literal('botyard.robot/1'),
+  format: z.literal('roborig.robot/1'),
   name: z.string(),
   notes: z.string().optional(),
   /** Instance id to part id. */
@@ -205,7 +205,7 @@ export type Goal = z.infer<typeof Goal>
 
 /** The world, the start position and what counts as success. The AI can read this but never change it. */
 export const TaskFile = z.strictObject({
-  format: z.literal('botyard.task/1'),
+  format: z.literal('roborig.task/1'),
   id: Id,
   title: z.string(),
   ask: z.string(),
@@ -251,7 +251,7 @@ export type TaskFile = z.infer<typeof TaskFile>
 
 /** What makes a folder in examples/ show up in the app. It sits beside robot.json, the sketch and the compiled sketch. */
 export const ExampleFile = z.strictObject({
-  format: z.literal('botyard.example/1'),
+  format: z.literal('roborig.example/1'),
   name: z.string(),
   /** A file in tasks/, without its ending. */
   task: Id,

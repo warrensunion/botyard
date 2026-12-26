@@ -4,7 +4,7 @@ import { PartFile, TaskFile } from './format.ts'
 const shape = { type: 'box', size: [0.1, 0.1, 0.1] }
 const hull = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]
 const task = (change: object) => TaskFile.safeParse({
-  format: 'botyard.task/1', id: 't', title: '', ask: '', timeLimit: 1, start: { pos: [0, 0, 0] },
+  format: 'roborig.task/1', id: 't', title: '', ask: '', timeLimit: 1, start: { pos: [0, 0, 0] },
   objects: [{ id: 'block', shape, pos: [0, 0, 0] }], goals: [{ type: 'released', object: 'block' }], ...change,
 })
 const why = (r: { error?: { issues: { message: string }[] } }) => r.error?.issues.map((i) => i.message).join() ?? ''
@@ -24,6 +24,6 @@ describe('a task file', () => {
 })
 
 it('a part that gives its centre of mass has to give its inertia too', () => {
-  const part = { format: 'botyard.part/1', id: 'p', name: '', category: 'custom', summary: '', sources: {}, bodies: [{ id: 'b', mass: { value: 1, source: 'estimate', note: 'x' }, com: [0, 0, 0], shapes: [shape] }] }
+  const part = { format: 'roborig.part/1', id: 'p', name: '', category: 'custom', summary: '', sources: {}, bodies: [{ id: 'b', mass: { value: 1, source: 'estimate', note: 'x' }, com: [0, 0, 0], shapes: [shape] }] }
   expect(why(PartFile.safeParse(part))).toContain('inertia')
 })
