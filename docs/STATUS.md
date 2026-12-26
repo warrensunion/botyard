@@ -9,7 +9,7 @@ Install and start:
     npm install
     npm run dev
 
-Open http://localhost:5173 and press Run. The robot drives to the wall and stops. Open **Pick up the wood** to see the arm find a block and drop it in a bin, or **Brown-out** to see weak batteries reset the Uno. Click a part to see its datasheet numbers; click the battery to swap it.
+Open http://localhost:5173 and press Run. The robot drives to the wall and stops. Open **Pick up the wood** to see the arm find a block and drop it in a bin, or **Brown-out** to see weak batteries reset the Uno. Click a part to see its datasheet numbers; click the battery to swap it. Open **Import** and press **Try the sample bracket** to put a CAD part on the robot.
 
 Edit the code and press Upload to compile it and put it on the chip. That needs the Arduino compiler, once: `npm run setup:arduino`. The examples run without it, from the `.hex` files beside them.
 
@@ -20,13 +20,13 @@ Without the browser: `node scripts/run.ts examples/wall-stopper --serial`. Tests
 - Milestone 1: real avr-gcc firmware on an emulated ATmega328P, through a solved circuit, to motors in MuJoCo, with an ultrasonic sensor reporting back. The wall stopper passed on **50 of 50 layouts**.
 - Milestone 2: an arm with three MG996R servos sweeps an ultrasonic sensor to find a 30 g wooden block, squeezes it, lifts it and drops it in a bin. Only friction holds it. It worked on **50 of 50 layouts**, which move the block but never turn it. Details in [the arm's results](swarm/results/03-arm-and-gripper.md).
 - Milestone 3: Claude Code reads a robot, writes its firmware, runs it and sees what went wrong, through nine tools over MCP. It did the wall stopper and the arm **by itself, each from one sentence**, and both passed 10 of 10 new layouts. That's one try each. Changed task, robot, part or goal files are never scored. Details in [its results](swarm/results/06-ai-tools.md).
+- Milestone 4: drop in a STEP, STL, 3MF or GLB file and it becomes a part. The app weighs it, mends small damage, works out what it collides with, and puts it on a robot where you click. An imported bracket carries the wall stopper's sensor, and the robot still stops before the wall. Details in [its results](swarm/results/04-cad-import.md).
 - Brown-out: motor load sags the battery, the 5 V rail falls below 2.7 V, and the chip resets and restarts.
 - Parts checked against datasheets or hand calculations: TT motor, TB6612FNG, 4 x AA pack, HC-SR04, and the SG90, MG90S and MG996R servos.
 - Three MG996Rs on the Uno's own 5 V pin reset it. Three SG90s only pull it down to 3.84 V, which matches the hand calculation.
 - Upload, clicked through in the browser: compiles, runs, and passes at the same 3.64 s as the headless run.
 - Sketches can use Arduino's Servo library. Its pulses on the emulated chip are within 6 µs of 544, 1472 and 2400 µs.
 - Holding by friction: a rubber clamp holds a 30 g wooden block at 1.25 times the force friction needs and drops it at 0.8 times.
-- A CAD solid can become a part, with exact mass and inertia. So far it collides as one lump, and there is no screen for it.
 - One seed gives one result, to the last bit, in Node. Not yet compared between browsers.
 
 ## Speed on this laptop
@@ -42,9 +42,10 @@ On a quiet computer the Node figure should land near the last column. That's an 
 
 ## Not done yet
 
-- Milestone 4 is next: bring your own STEP part.
+- Milestone 5 is next: make your own part in the app.
 - The rest of the work is written up as ten jobs in [swarm/](swarm/README.md), done one after another rather than all at once. [QUEUE.md](swarm/QUEUE.md) says which are done.
-- Import, Shapes and AI are empty tabs, hidden unless the address ends in `?panels`.
+- Shapes and AI are empty tabs, hidden unless the address ends in `?panels`.
+- Imported parts are gone when the page is reloaded. Nothing in the app saves robots yet.
 
 ## Known differences from reality
 
@@ -56,6 +57,7 @@ On a quiet computer the Node figure should land near the last column. That's an 
 - A servo that's holding, not moving, draws its current in short bursts that we average. A weak 5 V rail would really dip in each one.
 - Servos never overheat. One that pushes at full power without moving for a second gets a warning instead.
 - The Uno's regulator limits its current but never overheats. A real one shuts down when hot.
+- An imported part collides as 32 convex pieces at most, and weighs as if it were solid. The app says how far the pieces are from the real shape.
 - How light a surface looks to a sensor comes from its drawn colour. Real sensors use infrared, where some black things are bright.
 
 ## Open questions for Warren

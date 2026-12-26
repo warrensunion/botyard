@@ -1,5 +1,5 @@
 // Turns a solid into a part file, which is all the rest of botyard ever sees of it.
-import { PartFile, type Material, type Vec3 } from '../core/format.ts'
+import { PartFile, type Material, type Shape, type Vec3 } from '../core/format.ts'
 import { DENSITY, MATERIAL_SOURCES } from '../core/materials.ts'
 import type { z } from 'zod'
 import type { Port } from '../core/format.ts'
@@ -14,8 +14,11 @@ export interface NewPart {
   surface: TriMesh
   /** Convex pieces to collide with. Left out, the part collides as one solid lump with its hollows filled in. */
   hulls?: Vec3[][]
+  /** The whole part as one plain shape, if it is one. Then `hulls` and `display` aren't needed. */
+  simple?: z.input<typeof Shape> | null
   ports?: z.input<typeof Port>[]
   color?: string
+  finish?: Shape['finish']
   /** A GLB to draw, as a data: URL. */
   display?: string
 }
@@ -23,6 +26,7 @@ export interface NewPart {
 export function makePart(p: NewPart): PartFile {
   const density = DENSITY[p.material]
   const source = MATERIAL_SOURCES[density.source]
+  const look = { ...(p.color ? { color: p.color } : {}), ...(p.finish ? { finish: p.finish } : {}) }
   return PartFile.parse({
     format: 'botyard.part/1',
     id: p.id,
@@ -36,7 +40,7 @@ export function makePart(p: NewPart): PartFile {
       com: p.mass.com,
       inertia: p.mass.inertia.map((i) => i * density.value),
       material: p.material,
-      shapes: [{ type: 'mesh', hulls: p.hulls ?? [outline(p.surface)], ...(p.display ? { display: p.display } : {}), ...(p.color ? { color: p.color } : {}) }],
+      shapes: [{ ...(p.simple ?? { type: 'mesh', hulls: p.hulls ?? [outline(p.surface)], ...(p.display ? { display: p.display } : {}) }), ...look }],
     }],
     ports: p.ports ?? [],
   })

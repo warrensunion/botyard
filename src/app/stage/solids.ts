@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { fromDataUrl, readGlb } from '../../cad/glb.ts'
+import type { TriMesh } from '../../cad/solid.ts'
 import type { Shape } from '../../core/format.ts'
 
 const materials = new Map<string, THREE.Material>()
@@ -39,9 +41,17 @@ function geometries(shape: Shape): THREE.BufferGeometry[] {
     }
     case 'cylinder': return [cylinder(shape.radius, shape.length)]
     case 'sphere': return [new THREE.SphereGeometry(shape.radius, 32, 20)]
-    // The pieces it collides with. Drawing `display` instead is still to come.
-    case 'mesh': return shape.hulls.map((hull) => new ConvexGeometry(hull.map((p) => new THREE.Vector3(...p))))
+    // The real surface if the part has one, or else the pieces it collides with.
+    case 'mesh': return shape.display ? [surface(readGlb(fromDataUrl(shape.display)))] : shape.hulls.map((hull) => new ConvexGeometry(hull.map((p) => new THREE.Vector3(...p))))
   }
+}
+
+/** A mesh to draw, with creases where it has corners and none where it is round. */
+export function surface({ positions, indices }: TriMesh): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(positions), 3))
+  g.setIndex(new THREE.BufferAttribute(indices, 1))
+  return toCreasedNormals(g, 0.6)
 }
 
 export function solid(shape: Shape): THREE.Mesh[] {

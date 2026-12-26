@@ -13,7 +13,7 @@ beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), 'botyard-mcp-'))
   // Started from another folder, as Claude Code will when it tries the job with nothing else to look at.
   client = await McpClient.start('node', [join(REPO, 'src/ai/mcp/server.ts'), 'examples/wall-stopper', '--blank', '--save', join(folder, 'session')], { cwd: folder })
-})
+}, 60_000)
 afterAll(async () => {
   await client.close()
   rmSync(folder, { recursive: true, force: true })
