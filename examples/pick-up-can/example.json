@@ -1,0 +1,6 @@
+{
+  "format": "roborig.example/1",
+  "name": "Pick up the can",
+  "task": "lift-can",
+  "order": 4
+}

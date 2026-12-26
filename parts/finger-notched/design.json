@@ -1,0 +1,77 @@
+{
+  "format": "roborig.design/1",
+  "units": "mm",
+  "id": "finger-notched",
+  "name": "Notched finger",
+  "material": "pla",
+  "steps": [
+    {
+      "type": "box",
+      "id": "foot",
+      "size": [
+        20,
+        16,
+        4
+      ],
+      "at": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "box",
+      "id": "blade",
+      "size": [
+        16,
+        16,
+        82
+      ],
+      "at": [
+        -8,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "box",
+      "id": "lower-side",
+      "size": [
+        30,
+        30,
+        60
+      ],
+      "at": [
+        8.94,
+        28.15,
+        43.27
+      ],
+      "turn": [
+        57,
+        0,
+        -30
+      ],
+      "how": "cut"
+    },
+    {
+      "type": "box",
+      "id": "upper-side",
+      "size": [
+        30,
+        30,
+        60
+      ],
+      "at": [
+        8.94,
+        22.17,
+        34.06
+      ],
+      "turn": [
+        57,
+        0,
+        30
+      ],
+      "how": "cut"
+    }
+  ]
+}

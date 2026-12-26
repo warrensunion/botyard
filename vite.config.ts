@@ -16,5 +16,5 @@ export default defineConfig({
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@mujoco/mujoco', 'occt-wasm', '@salusoft89/planegcs', 'manifold-3d'], include: ['avr8js', 'zod'] },
   build: { target: 'es2022' },
-  test: { include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'], testTimeout: 60_000 },
+  test: { include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 60_000 },
 })

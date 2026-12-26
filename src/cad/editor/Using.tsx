@@ -2,16 +2,15 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { BenchApi } from '../../app/panel.ts'
 import type { PartFile } from '../../core/format.ts'
-import { toDataUrl, writeGlb } from '../glb.ts'
 import { Facts } from '../import/Facts.tsx'
 import type { Imported } from '../import/import.ts'
 import { Placing } from '../import/Placing.tsx'
 import { Preview } from '../import/preview.ts'
-import { sizeText } from '../import/text.ts'
 import { MATERIALS, idFrom } from '../looks.ts'
 import { makePart } from '../make-part.ts'
 import type { Design } from './design.ts'
 import type { EditorJob } from './job.ts'
+import { partFrom } from './part.ts'
 
 interface Props { bench: BenchApi; design: Design; part: Imported; job: EditorJob; onBack: () => void }
 
@@ -33,10 +32,7 @@ export function Using({ bench, design, part, job, onBack }: Props) {
 
   // The library changes when this is added to it, which mustn't give it another name.
   const taken = useRef(library)
-  const file = useMemo((): PartFile => makePart({
-    id: idFrom(design.name, taken.current), name: design.name.trim() || 'My shape', material: design.material, mass: part.mass, surface: part.surface,
-    hulls: part.collision.hulls, simple: part.collision.simple, display: toDataUrl(writeGlb(part.surface)), color, finish, summary: `Made in the Shapes tab, ${sizeText(part.extent)}`,
-  }), [design, part, color, finish])
+  const file = useMemo((): PartFile => makePart(partFrom(design, part, idFrom(design.name, taken.current))), [design, part])
   useEffect(() => bench.addPart(file), [bench, file])
 
   const save = async (kind: 'step' | 'stl' | 'design') => {

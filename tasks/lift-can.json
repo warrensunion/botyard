@@ -1,0 +1,18 @@
+{
+  "format": "roborig.task/1",
+  "id": "lift-can",
+  "title": "Lift the can",
+  "ask": "Pick up the soup can and hold it up for a second.",
+  "objects": [
+    { "id": "can", "shape": { "type": "cylinder", "radius": 0.03265, "length": 0.0956, "color": "#b8433a", "finish": "plastic" }, "pos": [0.16, 0, 0.03415], "quat": [0.7071067811865476, 0, 0.7071067811865476, 0], "mass": 0.35, "friction": 0.4, "material": "steel",
+      "more": [
+        { "type": "cylinder", "radius": 0.03415, "length": 0.003, "pos": [0, 0, 0.0493], "color": "#c9ccd1", "finish": "metal", "material": "steel" },
+        { "type": "cylinder", "radius": 0.03415, "length": 0.003, "pos": [0, 0, -0.0493], "color": "#c9ccd1", "finish": "metal", "material": "steel" }
+      ] }
+  ],
+  "start": { "pos": [0, 0, 0], "yaw": 0 },
+  "timeLimit": 20,
+  "goals": [
+    { "type": "lifted", "object": "can", "atLeast": 0.04, "for": 1 }
+  ]
+}
