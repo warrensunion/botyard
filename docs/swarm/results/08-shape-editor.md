@@ -53,8 +53,8 @@ face, Drill here, click again for the second hole. **We counted these ourselves.
 
 ## What the reviews found
 
-An agent that didn't write the code used the app four times and found 35 faults: designs that could be lost, files that froze or blanked the page,
-things starting inside each other or the robot, and one part breaking another example's robot. All are fixed but one: the task's sentence still says "soup
+An agent that didn't write the code used the app five times and found 37 faults: designs that could be lost, files that froze or blanked the page,
+things starting inside each other or the robot, and one part breaking another example's robot. All are fixed but two small ones, listed below, and this: the task's sentence still says "soup
 can" after you swap the can, with a line under it saying what's there instead. Each fix that could be tested outside the page has a test.
 Then 30,000 random changes to the world left nothing overlapping or in the air, and 50,000 parts put on and taken off never lost a piece of the robot.
 
@@ -64,4 +64,6 @@ Then 30,000 random changes to the world left nothing overlapping or in the air, 
 - A new part put on the robot can start inside something in the world.
 - With things packed close round the robot, some layouts come out the same as Layout 0, because there's no room to move anything.
 - Two of your parts can each be in the other's way, so neither comes off (2 of 7,566 random tries). **Start over** clears it.
+- With three of your parts on the arm, taking one off can take another's mirror finger with it. The arm's own fingers always come back.
+- A pile of 30 parts on the robot takes about 2 s to settle after each change. 8 take about 0.1 s.
 - Not checked: frame rate, touch screens, two tabs changing one design at once.
