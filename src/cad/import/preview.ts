@@ -1,10 +1,8 @@
 // The small 3D view in the Import tab: the part on the cutting mat, with faces and holes that can be picked.
 import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
-import { cuttingMat } from '../../app/stage/mat.ts'
 import { material, solid, surface } from '../../app/stage/solids.ts'
+import { View } from '../../app/stage/view.ts'
 import type { Shape } from '../../core/format.ts'
 import { LIBRARY } from '../../parts/library.ts'
 import type { Features } from '../features.ts'
@@ -14,20 +12,12 @@ import type { Imported } from './import.ts'
 export type Picked = { kind: 'face' | 'hole'; index: number }
 export const samePick = (a: Picked | null, b: Picked | null) => a?.kind === b?.kind && a?.index === b?.index
 
-const VIEW = new THREE.Vector3(-0.75, -1, 0.85).normalize()
 export const BASE_COLOR = '#ffb01f'
 export const HOLD_COLOR = '#3f7fc4'
 
-export class Preview {
+export class Preview extends View {
   onPick: ((pick: Picked) => void) | null = null
 
-  private readonly renderer: THREE.WebGLRenderer
-  private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.PerspectiveCamera(30, 1, 0.001, 50)
-  private readonly controls: OrbitControls
-  private readonly sun = new THREE.DirectionalLight('#fff4e4', 2.6)
-  private readonly host: HTMLElement
-  private readonly watcher: ResizeObserver
   /** Lifted so the part stands on the mat. Everything drawn in the part's own coordinates goes in here. */
   private stand = new THREE.Group()
   private mesh: THREE.Mesh | null = null
@@ -39,41 +29,15 @@ export class Preview {
   private pieces = new THREE.Group()
   private hovered: Picked | null = null
   private chosen: { pick: Picked; color: string }[] = []
-  private raf = 0
-  private dirty = true
   private pressed: [number, number] = [0, 0]
 
   constructor(host: HTMLElement) {
-    this.host = host
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
-    this.renderer.toneMapping = THREE.NeutralToneMapping
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFShadowMap
-    this.renderer.setClearColor(0x000000, 0)
-    host.append(this.renderer.domElement)
-    const canvas = this.renderer.domElement
-    canvas.setAttribute('aria-label', '3D view of the imported part. Drag to turn it, and click a face to choose it.')
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    this.scene.environmentIntensity = 0.55
-    pmrem.dispose()
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(1024, 1024)
-    this.sun.shadow.radius = 3
-    // Follows the viewer, so the underside isn't black when the part is turned over.
-    this.camera.add(new THREE.DirectionalLight('#ffffff', 0.7))
-    this.scene.add(this.camera, this.sun, this.sun.target, cuttingMat(this.renderer.capabilities.getMaxAnisotropy()), this.stand)
-
-    this.camera.up.set(0, 0, 1)
-    this.controls = new OrbitControls(this.camera, canvas)
-    this.controls.enableDamping = true
-    this.controls.dampingFactor = 0.12
+    super(host, '3D view of the imported part. Drag to turn it, and click a face to choose it.')
+    this.scene.add(this.stand)
     this.controls.enablePan = false
     // A full turn per view height is too quick in a view this short.
     this.controls.rotateSpeed = 0.5
-    this.controls.addEventListener('change', () => (this.dirty = true))
+    const canvas = this.renderer.domElement
     canvas.addEventListener('pointerdown', (e) => (this.pressed = [e.clientX, e.clientY]))
     canvas.addEventListener('pointermove', (e) => !e.buttons && this.hover(this.pickAt(e)))
     canvas.addEventListener('pointerleave', () => this.hover(null))
@@ -82,10 +46,6 @@ export class Preview {
       const pick = this.pickAt(e)
       if (pick) this.onPick?.(pick)
     })
-    this.watcher = new ResizeObserver(() => this.resize())
-    this.watcher.observe(host)
-    this.resize()
-    this.raf = requestAnimationFrame(this.draw)
   }
 
   /** Puts a part on the mat. The view stays put if it's the same shape in another colour. */
@@ -174,29 +134,9 @@ export class Preview {
     this.features = { faces: [], holes: [] }
   }
 
-  private frame(radius: number, height: number, from = VIEW): void {
-    const away = (radius / Math.sin((this.camera.fov * Math.PI) / 360)) * 1.02
-    this.controls.target.set(0, 0, height)
-    this.camera.position.copy(this.controls.target).addScaledVector(from, away)
-    this.camera.near = away / 50
-    this.camera.far = away * 60 + 5
-    this.camera.updateProjectionMatrix()
-    this.camera.lookAt(this.controls.target)
-    this.controls.minDistance = radius * 1.2
-    this.controls.maxDistance = away * 4
-    this.controls.maxPolarAngle = Math.PI
-    this.sun.position.set(-radius * 2, -radius * 2.5, radius * 5)
-    this.sun.shadow.normalBias = radius * 0.004
-    Object.assign(this.sun.shadow.camera, { left: -radius * 2.5, right: radius * 2.5, top: radius * 2.5, bottom: -radius * 2.5, near: radius * 0.1, far: radius * 14 })
-    this.sun.shadow.camera.updateProjectionMatrix()
-    this.dirty = true
-  }
-
   private pickAt(e: PointerEvent): Picked | null {
     if (!this.mesh?.visible) return null
-    const { left, top, width, height } = this.renderer.domElement.getBoundingClientRect()
-    const caster = new THREE.Raycaster()
-    caster.setFromCamera(new THREE.Vector2(((e.clientX - left) / width) * 2 - 1, 1 - ((e.clientY - top) / height) * 2), this.camera)
+    const caster = this.rayAt(e)
     const [hit] = caster.intersectObject(this.mesh, false)
     const ray = caster.ray.clone().applyMatrix4(this.stand.matrixWorld.clone().invert())
     // A hole has no surface of its own to click, so look for one whose opening the pointer goes through first.
@@ -253,32 +193,9 @@ export class Preview {
     }
   }
 
-  private resize(): void {
-    const { clientWidth: w, clientHeight: h } = this.host
-    if (!w || !h) return
-    this.renderer.setSize(w, h)
-    this.camera.aspect = w / h
-    this.camera.updateProjectionMatrix()
-    this.dirty = true
-  }
-
-  private readonly draw = () => {
-    this.raf = requestAnimationFrame(this.draw)
-    this.controls.update()
-    if (!this.dirty || !this.host.clientWidth) return
-    this.dirty = false
-    this.renderer.render(this.scene, this.camera)
-  }
-
-  dispose(): void {
-    cancelAnimationFrame(this.raf)
-    this.watcher.disconnect()
+  override dispose(): void {
     this.clear()
-    this.controls.dispose()
-    this.renderer.dispose()
-    // Browsers allow about 16 of these at once, and only drop old ones when told to.
-    this.renderer.forceContextLoss()
-    this.renderer.domElement.remove()
+    super.dispose()
   }
 }
 

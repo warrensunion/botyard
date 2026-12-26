@@ -40,6 +40,18 @@ describe('what the page draws', () => {
     expect(new Builder(k).build(design(plate, hole, { type: 'round', id: 'r', edges: [rim.between], radius: 1 })).problems.size).toBe(0)
   })
 
+  it('draws each edge where it is, and nowhere else', () => {
+    const long = ({ points: p }: { points: Float32Array }) => {
+      let sum = 0
+      for (let i = 3; i < p.length; i += 3) sum += Math.hypot(p[i]! - p[i - 3]!, p[i + 1]! - p[i - 2]!, p[i + 2]! - p[i - 1]!)
+      return sum
+    }
+    for (const d of [design(plate), design(plate, hole)]) {
+      const rims = d.steps.length === 2 ? 2 * Math.PI * 5 : 0
+      expect(see(d).edges.filter((e) => e.between).reduce((s, e) => s + long(e), 0)).toBeCloseTo(4 * (60 + 40 + 10) + rims, 0)
+    }
+  })
+
   it('shows what is behind a sketch, flattened onto it', () => {
     const v = see(design(plate))
     const seen = behind(v, { at: [0, 0, 10], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }).flat()

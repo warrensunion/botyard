@@ -60,7 +60,8 @@ function edgesOf(k: OcctKernel, solid: ShapeHandle, names: string[][]): EdgeView
   return Array.from(edgeGroupsIndexed, (edge, i) => {
     const [a, b] = values.subarray(offsets[edge]!, offsets[edge + 1]!)
     const start = edgeGroups[i * 3]!
-    return { points: points.slice(start * 3, (start + edgeGroups[i * 3 + 1]!) * 3), between: a === undefined || b === undefined || a === b ? null : [names[a]![0]!, names[b]![0]!] }
+    // Both are counted in numbers, three to a point.
+    return { points: points.slice(start, start + edgeGroups[i * 3 + 1]!), between: a === undefined || b === undefined || a === b ? null : [names[a]![0]!, names[b]![0]!] }
   })
 }
 

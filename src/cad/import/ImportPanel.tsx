@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import sampleUrl from '../../../examples/parts/sensor-bracket.step?url'
 import type { PanelProps } from '../../app/panel.ts'
-import type { Material, PartFile, Shape } from '../../core/format.ts'
+import type { Material, PartFile } from '../../core/format.ts'
 import { toDataUrl, writeGlb } from '../glb.ts'
+import { MATERIALS, idFrom } from '../looks.ts'
 import { makePart } from '../make-part.ts'
 import { Facts } from './Facts.tsx'
 import type { Imported, Opened } from './import.ts'
@@ -12,15 +13,6 @@ import { Preview } from './preview.ts'
 import { sizeText } from './text.ts'
 import { Units } from './Units.tsx'
 import './import.css'
-
-const MATERIALS: Record<Material, { label: string; color: string; finish: Shape['finish'] }> = {
-  pla: { label: 'PLA, 3D printed', color: '#d9804a', finish: 'plastic' },
-  aluminium: { label: 'Aluminium', color: '#b9bec4', finish: 'metal' },
-  steel: { label: 'Steel', color: '#8d949b', finish: 'metal' },
-  acrylic: { label: 'Acrylic', color: '#9fc7d6', finish: 'acrylic' },
-  wood: { label: 'Wood', color: '#c49a6c', finish: 'plastic' },
-  rubber: { label: 'Rubber', color: '#2d2f31', finish: 'rubber' },
-}
 
 /** A part that's in the library, and what it was made from. */
 interface Mine { file: PartFile; from: Imported; made: Material }
@@ -143,10 +135,7 @@ export default function ImportPanel({ bench }: PanelProps) {
   const add = () => {
     if (stage.at !== 'check') return
     const { surface, mass, collision, extent } = stage.part
-    const plain = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    const wanted = /^[a-z]/.test(plain) ? plain : `part${plain && `-${plain}`}`
-    let id = wanted
-    for (let n = 2; library.has(id); n++) id = `${wanted}-${n}`
+    const id = idFrom(name, library)
     const { color, finish: surfaceFinish } = MATERIALS[made]
     let file: PartFile
     try {

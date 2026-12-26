@@ -147,18 +147,28 @@ export function remove(s: Sketch, ids: readonly string[]): Sketch {
   return { points, curves, rules: s.rules.filter((r) => !gone.has(r.id) && usedBy(r).every((id) => left.has(id))) }
 }
 
-/** One thing that could be made true of what is picked. */
+/** One thing that could be made true of what is picked. `set` is the rule it would take the place of. */
 export type Offer =
-  | { kind: 'rule'; label: string; rule: Bare<Rule> }
+  | { kind: 'rule'; label: string; rule: Bare<Rule>; set: string | null }
   /** `now` is what it measures. Typing another number makes it a rule. */
   | { kind: 'size'; label: string; unit: 'mm' | '°'; now: number; rule: (value: number) => Bare<Rule>; set: string | null }
 
 export function offers(s: Sketch, picked: readonly string[]): Offer[] {
+  const says = (r: Bare<Rule>) => Object.entries(r).filter(([k]) => k !== 'id').map(([, v]) => `${v}`).sort().join()
+  const had = new Set(s.rules.map(says))
+  return possible(s, picked).filter((o) => o.kind === 'size' || !had.has(says(o.rule)))
+}
+
+function possible(s: Sketch, picked: readonly string[]): Offer[] {
   const points = picked.filter((id) => id === ORIGIN || s.points[id])
   const lines = picked.filter((id) => isLine(s, id))
   const rounds = picked.filter((id) => s.curves.some((c) => c.id === id && c.type !== 'line'))
   const count = `${points.length} ${lines.length} ${rounds.length}`
-  const rule = (label: string, r: Bare<Rule>): Offer => ({ kind: 'rule', label, rule: r })
+  const rule = (label: string, r: Bare<Rule>): Offer => {
+    // A line can't be both, so asking for one gives up the other.
+    const other = r.type === 'level' ? 'upright' : r.type === 'upright' ? 'level' : null
+    return { kind: 'rule', label, rule: r, set: other && setBy((o) => o.type === other && 'a' in r && 'b' in r && [o.a, o.b].sort().join() === [r.a, r.b].sort().join()) }
+  }
   /** The rule already setting this size, so a new number changes it and doesn't add another. */
   const setBy = (test: (r: Rule) => boolean) => s.rules.find(test)?.id ?? null
   const between = (label: string, a: string, b: string, along: 'x' | 'y' | null): Offer => {

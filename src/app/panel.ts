@@ -62,7 +62,13 @@ export interface BenchApi {
   restart(): void
 }
 
-export interface PanelProps { bench: BenchApi }
+export interface PanelProps {
+  bench: BenchApi
+  /** The whole left side of the page, to draw in with a portal. Null unless this panel asked for it and is open. */
+  space: HTMLElement | null
+  /** Asks for the left side, or gives the bench back. The bench keeps running behind it. */
+  onSpace: (wanted: boolean) => void
+}
 
 export interface Panel {
   id: string

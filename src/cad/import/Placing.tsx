@@ -9,7 +9,7 @@ import { BASE_COLOR, HOLD_COLOR, samePick, type Picked, type Preview } from './p
 
 interface Choice { to: string; holds: string; base: Picked | null; face: Picked | null }
 
-export function Placing({ bench, part, features, preview, onDone }: { bench: BenchApi; part: PartFile; features: Features; preview: Preview | null; onDone: () => void }) {
+export function Placing({ bench, part, features, preview, onDone }: { bench: BenchApi; part: PartFile; features: Features; preview: Preview | null; onDone?: () => void }) {
   const { robot, library } = useSyncExternalStore(bench.subscribe, bench.get)
   const [wanted, setWanted] = useState<Choice>({ to: '', holds: '', base: null, face: null })
   const [asking, setAsking] = useState<'base' | 'face'>('base')
@@ -112,7 +112,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
       )}
       <div className="import-buttons">
         {on ? <button type="button" onClick={takeItOff}>Take it off</button> : <button type="button" className="primary" disabled={!ready(choice)} onClick={() => put(choice)}>Put it on</button>}
-        <button type="button" onClick={onDone}>Import another</button>
+        {onDone && <button type="button" onClick={onDone}>Import another</button>}
       </div>
     </div>
   )

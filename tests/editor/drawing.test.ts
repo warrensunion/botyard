@@ -69,7 +69,7 @@ describe('rules on offer', () => {
   it('fit what is picked, and change a size instead of adding a second one', () => {
     const s = drawCircle(drawRectangle(EMPTY, at(5, 5), at(40, 20))!, at(20, 40), at(26, 40))!
     const labels = (ids: string[]) => offers(s, ids).map((o) => o.label)
-    expect(labels(['line-1'])).toEqual(['Length', 'Level', 'Upright'])
+    expect(labels(['line-1'])).toEqual(['Length', 'Upright'])
     expect(labels(['line-1', 'line-2'])).toEqual(['Parallel', 'Square', 'Same length', 'Angle'])
     expect(labels(['circle-1', 'line-1'])).toEqual(['Touching'])
     expect(labels(['point-1', 'point-2', 'y'])).toEqual(['Mirror images'])
@@ -85,6 +85,15 @@ describe('rules on offer', () => {
     expect(solved.ok && offers(solved.sketch, ['line-1'])[0]).toMatchObject({ now: 60 })
   })
 
+
+  it('swaps level for upright, and doesn’t offer what is already true', () => {
+    const level = drawLine(EMPTY, at(0, 0), { ...at(20, 0), inLine: 'level' }, false)!.sketch
+    const labels = offers(level, ['line-1']).map((o) => o.label)
+    expect(level.rules.map((r) => r.type)).toEqual(['level'])
+    expect(labels).toEqual(['Length', 'Upright'])
+    const upright = offers(level, ['line-1'])[1]!
+    expect(withRule(level, upright.rule as Exclude<typeof upright, { kind: 'size' }>['rule'], upright.set).sketch.rules.map((r) => r.type)).toEqual(['upright'])
+  })
   it('every offer for every pair in a busy sketch can be solved or is refused by name', () => {
     let s = drawRectangle(EMPTY, at(5, 5), at(40, 20))!
     s = drawCircle(s, at(20, 40), at(26, 40))!
@@ -93,7 +102,7 @@ describe('rules on offer', () => {
     const ids = ['o', 'x', 'y', ...Object.keys(s.points), ...s.curves.map((c) => c.id)]
     let solved = 0
     for (const a of ids) for (const b of ids) if (a <= b) for (const o of offers(s, a === b ? [a] : [a, b])) {
-      const { sketch, id } = withRule(s, o.kind === 'rule' ? o.rule : o.rule(o.now * 1.1 + 1), o.kind === 'size' ? o.set : null)
+      const { sketch, id } = withRule(s, o.kind === 'rule' ? o.rule : o.rule(o.now * 1.1 + 1), o.set)
       const out = solver.solve(Sketch.parse(sketch))
       if (out.ok) {
         expect(broken(out.sketch), `${o.label} on ${a} and ${b}`).toEqual([])

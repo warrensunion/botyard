@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Editor } from './Editor.tsx'
 import { EXAMPLES } from './examples.ts'
 import { PANELS } from './panels.ts'
@@ -26,11 +26,18 @@ function Workbench({ session }: { session: Session }) {
   const [tab, setTab] = useState('firmware')
   /** A panel loads when first opened, then stays, so its work isn't lost by looking elsewhere. */
   const [opened, setOpened] = useState<string[]>([])
+  /** Panels that draw over the bench while they're open. */
+  const [wide, setWide] = useState<string[]>([])
+  const [space, setSpace] = useState<HTMLElement | null>(null)
+  const covered = wide.includes(tab)
   const pick = useCallback((instance: string | null) => setPicked(instance), [])
   const board = state.robot.parts[state.example.board]
+  const wants = useMemo(() => Object.fromEntries(TABS.map(({ id }) => [id, (wanted: boolean) => setWide((ids) => (ids.includes(id) === wanted ? ids : wanted ? [...ids, id] : ids.filter((i) => i !== id)))])), [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Keys belong to whatever covers the bench.
+      if (covered) return
       if (e.target instanceof Element && e.target.closest('input, select, textarea, button, a, [contenteditable]')) return
       if (e.code === 'Space') {
         e.preventDefault()
@@ -40,11 +47,12 @@ function Workbench({ session }: { session: Session }) {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [session])
+  }, [session, covered])
 
   return (
     <div className="app">
-      <main className="left">
+      <main className="left" data-covered={covered || undefined}>
+        {covered && <div className="space" ref={setSpace}><h1>RoboRig</h1></div>}
         <div className="stage">
           <Stage session={session} picked={picked} onPick={pick} />
           <div className="masthead">
@@ -70,7 +78,7 @@ function Workbench({ session }: { session: Session }) {
         )}
         {TABS.map(({ id, title, Body }) => opened.includes(id) && (
           <section key={id} className="panel" aria-label={title} hidden={id !== tab}>
-            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} /></Suspense>
+            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} space={id === tab ? space : null} onSpace={wants[id]!} /></Suspense>
           </section>
         ))}
         <section className="firmware" aria-label="Firmware" hidden={tab !== 'firmware'}>

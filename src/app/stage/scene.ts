@@ -276,8 +276,8 @@ export class StageScene {
       }
     }
     this.controls.update()
-    // Nothing moved, nothing to draw. This keeps the laptop's graphics chip idle while paused.
-    if (!this.dirty) return
+    // Nothing moved, nothing to draw. This keeps the laptop's graphics chip idle while paused, or covered by a panel.
+    if (!this.dirty || !this.host.clientWidth) return
     this.dirty = false
     const at = this.root?.position ?? new THREE.Vector3()
     this.sun.position.set(at.x - 0.55, at.y - 0.5, 1.35)

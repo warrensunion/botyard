@@ -35,13 +35,20 @@ a { color: var(--mat); text-underline-offset: 2px; }
 .app { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 33vw, 560px); height: 100%; }
 .left { display: grid; grid-template-rows: minmax(0, 1fr) auto clamp(190px, 29vh, 290px); min-width: 0; min-height: 0; }
 
+/* The bench stays loaded behind a panel that covers it, so it's as it was afterwards. */
+.left[data-covered] { display: block; position: relative; }
+.left[data-covered] > :not(.space) { display: none; }
+.space { position: absolute; inset: 0; overflow: hidden; }
+/* On a card, because a panel can put anything behind it. */
+.space h1 { position: absolute; z-index: 1; top: 14px; left: 14px; height: 32px; padding: 0 12px; border-radius: 6px; background: var(--card); line-height: 32px; pointer-events: none; }
+
 .stage { position: relative; min-height: 0; overflow: hidden; }
 .stage-view { position: absolute; inset: 0; }
 .stage-view canvas { display: block; touch-action: none; cursor: grab; }
 .stage-view canvas:active { cursor: grabbing; }
 
 .masthead { position: absolute; top: 14px; left: 18px; max-width: calc(100% - 36px); display: flex; align-items: center; gap: 18px; }
-.masthead h1 { font-size: 21px; font-weight: 780; font-stretch: 118%; letter-spacing: -0.02em; color: var(--mat); }
+.masthead h1, .space h1 { font-size: 21px; font-weight: 780; font-stretch: 118%; letter-spacing: -0.02em; color: var(--mat); }
 .masthead nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .masthead nav button { height: 30px; border-color: transparent; background: none; color: var(--soft); }
 .masthead nav button[aria-current] { background: #fff; color: var(--ink); }
@@ -124,6 +131,7 @@ a { color: var(--mat); text-underline-offset: 2px; }
   html, body, #root { height: auto; }
   .app { display: block; }
   .left { grid-template-rows: 62svh auto 250px; }
+  .left[data-covered] { height: 62svh; }
   .firmware { grid-template-rows: auto 420px auto 220px; }
   .right { border-left: 0; border-top: 1px solid var(--line); }
   .goals { width: 220px; padding: 10px 12px; }
