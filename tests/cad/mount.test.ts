@@ -20,6 +20,8 @@ let base: Base
 let held: Held
 /** The top of the foot, which is easy to click by mistake because it's in plain view. */
 let wrongWayUp: Base
+/** The far side of the upright. */
+let back: Base['spot']
 
 beforeAll(async () => {
   const file = await openFile('sensor-bracket.step', readFileSync('examples/parts/sensor-bracket.step'))
@@ -29,6 +31,7 @@ beforeAll(async () => {
   base = { spot: facing(0, 0, -1), to: 'chassis.deck' }
   held = { spot: facing(1, 0, 0), instance: 'sensor' }
   wrongWayUp = { spot: facing(0, 0, 1), to: 'chassis.deck' }
+  back = facing(-1, 0, 0)
 })
 
 /** Where the sensor is and which way it looks, with the robot standing still. */
@@ -98,13 +101,25 @@ test('says what it goes through', () => {
   const through = (b: Base, h: Held | null, slide?: [number, number]) => {
     const way = bestWay(robot, LIBRARY, bracket, b, h)
     const on = putOn(robot, LIBRARY, bracket, b, h, slide ? { ...way, slide } : way)
-    return clashes(on.robot, libraryWith([on.part]), [on.placed.instance, ...(h ? [h.instance] : [])])
+    return clashes(on.robot, libraryWith([on.part]), on.placed.instance, h?.instance ?? null)
   }
   expect(through(base, held)).toEqual([])
   expect(through(base, null)).toEqual([])
   expect(through(wrongWayUp, null)).toContain('Two-wheel chassis plate')
   const uno = footprints(robot, LIBRARY as ReturnType<typeof libraryWith>).get('uno.board')!
   expect(through(base, null, [0, 1].map((i) => (uno.min[i]! + uno.max[i]!) / 2) as [number, number])).toEqual(['Arduino Uno R3'])
+})
+
+test('counts what a held part carries, but not against the part that carries it', () => {
+  const holding = (instance: string, face: Base['spot']) => {
+    const [b, h] = [{ spot: base.spot, to: 'chassis.motorLeft' }, { spot: face, instance }]
+    const on = putOn(robot, LIBRARY, bracket, b, h, bestWay(robot, LIBRARY, bracket, b, h))
+    return clashes(on.robot, libraryWith([on.part]), on.placed.instance, h.instance)
+  }
+  // On the foot everything is clear, and the motor's wheel sits on its shaft as it always did.
+  expect(holding('leftMotor', wrongWayUp.spot)).toEqual([])
+  // Behind the upright the shaft and the wheel go through it, and the wheel goes through the chassis too.
+  expect(holding('leftMotor', back).toSorted()).toEqual(['63 mm wheel for TT motors (left wheel)', 'Left motor', 'Two-wheel chassis plate'])
 })
 
 test('says so when it would hang off the edge', () => {

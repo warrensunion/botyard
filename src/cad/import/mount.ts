@@ -46,7 +46,7 @@ function portAt(robot: RobotFile, library: PartLibrary, ref: string) {
 }
 
 /** This part and everything that hangs from it. */
-function branch(robot: RobotFile, instance: string): Set<string> {
+export function branch(robot: RobotFile, instance: string): Set<string> {
   const out = new Set([instance])
   for (let before = 0; before !== out.size;) {
     before = out.size

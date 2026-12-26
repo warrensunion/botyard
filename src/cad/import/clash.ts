@@ -5,7 +5,7 @@ import { assemble, type PartLibrary } from '../../core/assembly.ts'
 import type { RobotFile, Shape, Vec3 } from '../../core/format.ts'
 import { compose, rotate, type Pose } from '../../core/math.ts'
 import { along, dot, minus, unit } from '../vec.ts'
-import { nameOf, posesOf } from './mount.ts'
+import { branch, nameOf, posesOf } from './mount.ts'
 
 /** How far parts may sink into each other before it counts, in metres. Pins, screw heads and rounding need a little. */
 const ALLOWED = 0.002
@@ -47,13 +47,16 @@ function overlap(a: Convex, b: Convex): boolean {
   })
 }
 
-/** The names of whatever these parts of the robot go through. */
-export function clashes(robot: RobotFile, library: PartLibrary, instances: readonly string[]): string[] {
+/** The names of whatever a new part goes through, or what it holds does, with everything that one carries. */
+export function clashes(robot: RobotFile, library: PartLibrary, part: string, holding: string | null): string[] {
+  const carried = holding ? branch(robot, holding) : new Set<string>()
   const poses = posesOf(robot, library)
   const solids = assemble(robot, library).bodies.map(({ name, instance, body }) => ({ instance, convexes: body.shapes.flatMap((s) => convexesOf(s).map((c) => place(c, compose(poses.get(name)!, s)))) }))
   const hit = new Set<string>()
   for (const own of solids) for (const other of solids) {
-    if (!instances.includes(own.instance) || instances.includes(other.instance) || hit.has(other.instance)) continue
+    // What it holds carries its own parts the way it always did.
+    const counts = own.instance === part ? other.instance !== part : carried.has(own.instance) && !carried.has(other.instance) && other.instance !== part
+    if (!counts || hit.has(other.instance)) continue
     if (own.convexes.some((a) => other.convexes.some((b) => overlap(a, b)))) hit.add(other.instance)
   }
   return [...hit].map((i) => nameOf(robot, library, i))

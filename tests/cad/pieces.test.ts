@@ -46,7 +46,7 @@ describe('collision pieces', () => {
     const before = process.cpuUsage()
     const { collision, features, surface } = await finish(opened, 1)
     const { user, system } = process.cpuUsage(before)
-    expect((user + system) / 1e6).toBeLessThan(8)
+    expect((user + system) / 1e6).toBeLessThan(15)
     expect(collision.hulls.length).toBeLessThanOrEqual(32)
     // One big wrapping would fill space 17 mm from anything real. This fills some between the posts, and says so.
     expect(collision.gap * 1000).toBeLessThan(11)

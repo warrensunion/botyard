@@ -135,6 +135,21 @@ describe('a damaged file is mended, and says how', () => {
     expect(notes.join()).toContain('Filled one small gap')
     expect(massOfMesh(solids[0]!).volume / (Math.PI * 100 * 200)).toBeCloseTo(1, 4)
   })
+  it.each([['round', () => post([0, 0, 0], 2, 100)], ['square', () => cube([0, 0, 0], [4, 4, 100])]] as const)('a thin %s rod with both its ends gone', async (_, make) => {
+    const whole = trianglesOf(meshOf(k, make(), 2e-6, 0.03))
+    const { solids } = await openFile('rod.stl', textStl(whole.filter((t) => new Set(t.map((v) => v[2])).size > 1)))
+    // An STL comes in as plain numbers, here millimetres.
+    expect((massOfMesh(solids[0]!).volume * 1e-9) / massOfMesh(meshOf(k, make(), 2e-6, 0.03)).volume).toBeCloseTo(1, 6)
+  })
+  it('a thin plate that has lost triangles here and there', async () => {
+    const plate = finer(finer(finer(boxOf([0, 0, 0], [60, 40, 3]))))
+    let seed = 3
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+    for (let run = 0; run < 6; run++) {
+      const { solids } = await openFile('plate.stl', textStl(plate.filter(() => random() > 0.03)))
+      expect(solids.reduce((sum, s) => sum + massOfMesh(s).volume, 0) / 7200).toBeCloseTo(1, 1)
+    }
+  })
   it('a STEP solid inside out', async () => {
     const opened = await openFile('a.step', bytesOf(stepOf(k.reverseShape(cube([0, 0, 0], [30, 20, 10])))))
     expect((await finish(opened, 1)).mass.volume * 1e9).toBeCloseTo(6000, 6)
@@ -203,6 +218,15 @@ describe('a file that can’t be used says why, in plain words', () => {
   it('a hole that has lost its wall', async () => {
     const plate = trianglesOf(meshOf(k, k.cut(cube([0, 0, 0], [60, 40, 6]), post([20, 15, -1], 8, 8)), 1e-5, 0.1))
     const wall = (t: Vec3[]) => t.every((v) => Math.abs(Math.hypot(v[0] - 20, v[1] - 15) - 8) < 0.01) && new Set(t.map((v) => v[2])).size > 1
+    expect(plate.some(wall)).toBe(true)
+    expect(await refused('a.stl', textStl(plate.filter((t) => !wall(t))))).toContain('lost its wall')
+  })
+  it('even when the hole runs through at a slant', async () => {
+    // A plate 5 thick, with a hole that leans over by 36 degrees.
+    const [lean, turn] = [Math.tan(Math.PI / 5), Math.PI / 5]
+    const rod = k.transform(k.makeCylinder(4, 40), [Math.cos(turn), 0, Math.sin(turn), 30 - 20 * Math.sin(turn), 0, 1, 0, 20, -Math.sin(turn), 0, Math.cos(turn), -20 * Math.cos(turn)])
+    const plate = trianglesOf(meshOf(k, k.cut(cube([0, 0, 0], [60, 40, 5]), rod), 1e-5, 0.1))
+    const wall = (t: Vec3[]) => new Set(t.map((v) => +v[2].toFixed(4))).size > 1 && t.every((v) => Math.hypot(v[0] - 30 - v[2] * lean, v[1] - 20) < 6)
     expect(plate.some(wall)).toBe(true)
     expect(await refused('a.stl', textStl(plate.filter((t) => !wall(t))))).toContain('lost its wall')
   })

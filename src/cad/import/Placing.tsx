@@ -39,7 +39,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
       const w = way ?? bestWay(bare, library, part, base, held)
       const done = putOn(bare, library, part, base, held, w)
       bench.setRobot(done.robot, done.part)
-      setPlaced({ ...done.placed, way: w, through: clashes(done.robot, new Map([...library, [done.part.id, done.part]]), [done.placed.instance, ...(c.holds ? [c.holds] : [])]) })
+      setPlaced({ ...done.placed, way: w, through: clashes(done.robot, new Map([...library, [done.part.id, done.part]]), done.placed.instance, c.holds || null) })
       setProblem(null)
     } catch (e) {
       setProblem((e as Error).message)

@@ -33,6 +33,7 @@ function blocked({ collision }: Imported, from: Vec3, to: Vec3, radius: number):
   }
   return hit / total
 }
+const lone = (shape: ShapeHandle) => k.getSubShapes(shape, 'solid')[0]!
 const slot = (x: number, y: number, r: number, w: number, l: number, h: number) => k.fuse(post(k, x, y, -1, r, h + 2), box(k, [x - w / 2, y, -1], [x + w / 2, y + l, h + 1]))
 
 describe('openings stay open', () => {
@@ -61,6 +62,51 @@ describe('openings stay open', () => {
     const got = await imported(k.cutAll(box(k, [-15, -15, 0], [15, 15, 20]), [post(k, 0, 0, -1, 5, 22), bar(k, 0, 0, 10, 1.5, 20)]), kind)
     expect(blocked(got, [0, 0, -1], [0, 0, 21], 4.9)).toBe(0)
     expect(got.collision.filled.map((d) => +(d * 1000).toFixed(1))).toEqual([3])
+  })
+  describe('one ordinary hole in a part with walls, however big the part is', () => {
+    /** An open box with 3 mm walls. */
+    const tray = () => k.cut(box(k, [0, 0, 0], [100, 70, 40]), box(k, [3, 3, 3], [97, 67, 41]))
+    const barY = (x: number, y: number, z: number, r: number, h: number) => k.transform(k.makeCylinder(r, h), [1, 0, 0, x, 0, 0, 1, y, 0, 1, 0, z])
+    it('a cable hole in a box', async () => {
+      const got = await imported(k.cut(tray(), bar(k, -1, 35, 20, 4, 5)))
+      expect(blocked(got, [-1, 35, 20], [4, 35, 20], 3.9)).toBe(0)
+      expect(got.collision.blocked).toBe(0)
+    })
+    it('and in all four of its walls', async () => {
+      const got = await imported(k.cutAll(tray(), [bar(k, -1, 35, 20, 4, 102), barY(50, -1, 20, 4, 72)]))
+      expect(blocked(got, [-1, 35, 20], [101, 35, 20], 3.9)).toBe(0)
+      expect(blocked(got, [50, -1, 20], [50, 71, 20], 3.9)).toBe(0)
+      expect(got.collision.blocked).toBe(0)
+      expect(got.collision.hulls.length).toBeLessThanOrEqual(32)
+    })
+    it('in the foot of a bracket', async () => {
+      const got = await imported(k.cut(lone(k.fuse(box(k, [0, 0, 0], [100, 60, 5]), box(k, [0, 0, 0], [5, 60, 60]))), post(k, 60, 30, -1, 3.5, 7)))
+      expect(blocked(got, [60, 30, -1], [60, 30, 6], 3.4)).toBe(0)
+      expect(got.collision.blocked).toBe(0)
+    })
+    it('in a deck with raised edges', async () => {
+      const deck = lone(k.fuse(lone(k.fuse(box(k, [0, 0, 0], [150, 100, 4]), box(k, [0, 0, 0], [150, 4, 20]))), box(k, [0, 96, 0], [150, 100, 20])))
+      const got = await imported(k.cut(deck, post(k, 75, 50, -1, 4, 6)))
+      expect(blocked(got, [75, 50, -1], [75, 50, 5], 3.9)).toBe(0)
+      expect(got.collision.blocked).toBe(0)
+    })
+    it('and the middle of a plain ring', async () => {
+      const got = await imported(k.makeTorus(15, 4))
+      expect(blocked(got, [0, 0, -4], [0, 0, 4], 10)).toBe(0)
+      expect(got.collision.blocked).toBe(0)
+    })
+  })
+  it('nothing reaches across a channel from one wall to the other', async () => {
+    const walls = lone(k.fuse(k.fuse(box(k, [0, 0, 0], [61, 71, 8]), box(k, [0, 0, 0], [6, 71, 49])), box(k, [55, 0, 0], [61, 71, 49])))
+    const got = await imported(k.cutAll(walls, [post(k, 39, 10, -1, 6, 10), post(k, 15, 27, -1, 8, 10), post(k, 23, 37, -1, 3, 10), bar(k, -1, 14.1, 36, 3.1, 63), bar(k, -1, 21, 32, 3.6, 63)]))
+    for (const x of [15, 23, 30, 39, 46]) expect(blocked(got, [x, 1, 30], [x, 70, 30], 7), `x = ${x}`).toBe(0)
+    expect(got.collision.blocked * 1000).toBeLessThan(8)
+  })
+  it('and a slot stays about as narrow as it is', async () => {
+    const got = await imported(k.cut(box(k, [0, 0, 0], [60, 50, 4]), slot(30, 18, 5, 5, 14, 4)))
+    expect(blocked(got, [30, 29, -1], [30, 29, 5], 2.4)).toBe(0)
+    // The metal either side of it, half a millimetre in.
+    for (const x of [27, 33]) expect(blocked(got, [x, 25, 1], [x, 31, 3], 0.01)).toBe(1)
   })
   it('a hole of exactly the size that may be filled below', async () => {
     const got = await imported(k.cut(k.makeCylinder(11, 10), post(k, 0, 0, -1, 3, 12)))

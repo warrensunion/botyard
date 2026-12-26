@@ -184,7 +184,8 @@ function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: numbe
   const whole = triangles.reduce((sum, [a, b, c]) => sum + size(cross(minus(at(b), at(a)), minus(at(c), at(a)))) / 2, 0)
   const loops = loopsIn(next)
   if (!loops) throw new Problem('The surface has a gap that doesn’t close up. Export it again as a solid')
-  const gaps: { loop: number[]; facing: Point; middle: Point }[] = []
+  const besideOf = (p: number, q: number) => beside.get(Math.min(p, q) * count + Math.max(p, q))
+  const gaps: Gap[] = []
   for (const loop of loops) {
     if (loop.length > LONGEST_GAP) throw new Problem('The surface has a long, ragged gap, and there is no telling how to close it. Export it again as a solid')
     const ring = loop.map(at)
@@ -194,17 +195,35 @@ function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: numbe
     }, [0, 0, 0])
     if (size(facing) > whole * BIGGEST_GAP) throw new Problem('A whole side of this shape is missing, so it isn’t a solid. Close it in your CAD program, then export it again')
     const middle = [0, 1, 2].map((i) => (ring.reduce((m, p) => Math.min(m, p[i]!), Infinity) + ring.reduce((m, p) => Math.max(m, p[i]!), -Infinity)) / 2) as Point
-    gaps.push({ loop, facing, middle })
+    // The surface beside the end of a rod faces away from the end's middle. Beside the mouth of a hole it doesn't.
+    let away = 0
+    loop.forEach((p, i) => {
+      const q = loop[(i + 1) % loop.length]!
+      const [a, b] = [at(p), at(q)]
+      const out = minus([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], middle)
+      away += dot(besideOf(p, q)!, out) / (size(out) || 1) / loop.length
+    })
+    gaps.push({ loop, facing, middle, mouth: ring.length > 3 && away < 0.3 })
   }
-  for (const [i, a] of gaps.entries()) for (const b of gaps.slice(i + 1)) {
-    // Two gaps back to back, one straight behind the other, are the two ends of a hole. Closing them would fill it in.
-    const [d, sa, sb] = [minus(b.middle, a.middle), size(a.facing) || 1, size(b.facing) || 1]
-    const along = dot(d, a.facing) / sa
-    const aside = Math.sqrt(Math.max(0, dot(d, d) - along * along))
-    if (dot(a.facing, b.facing) < -0.7 * sa * sb && along < 0 && aside < 0.25 * Math.sqrt(Math.min(sa, sb))) throw new Problem('A hole through this part has lost its wall, so there is no telling what is solid. Mend it in your CAD program, then export it again')
-  }
-  for (const { loop, facing } of gaps) triangles.push(...patch(loop, at, facing, (p, q) => beside.get(Math.min(p, q) * count + Math.max(p, q))))
+  const mouths = gaps.filter((g) => g.mouth)
+  if (mouths.some((a, i) => mouths.slice(i + 1).some((b) => endsOfOneHole(a, b, at)))) throw new Problem('A hole through this part has lost its wall, so there is no telling what is solid. Mend it in your CAD program, then export it again')
+  for (const { loop, facing } of gaps) triangles.push(...patch(loop, at, facing, besideOf))
   return { gaps: gaps.length, share: gaps.reduce((sum, g) => sum + size(g.facing), 0) / whole }
+}
+
+/** `mouth` if it could be where a hole comes out. A single missing triangle is only ever a slip. */
+interface Gap { loop: number[]; facing: Point; middle: Point; mouth: boolean }
+
+/** Two gaps back to back, one straight behind the other or the very same shape, are the two ends of a hole. Closing them would fill it in. */
+function endsOfOneHole(a: Gap, b: Gap, at: (i: number) => Point): boolean {
+  const [d, sa, sb] = [minus(b.middle, a.middle), size(a.facing) || 1, size(b.facing) || 1]
+  const along = dot(d, a.facing) / sa
+  if (dot(a.facing, b.facing) > -0.7 * sa * sb || along >= 0) return false
+  const aside = Math.sqrt(Math.max(0, dot(d, d) - along * along))
+  if (aside < 0.25 * Math.sqrt(Math.min(sa, sb))) return true
+  const near = Math.sqrt(sa) * 0.02
+  const ends = b.loop.map((i) => minus(at(i), d))
+  return a.loop.length >= 8 && Math.abs(sa / sb - 1) < 0.02 && a.loop.every((i) => ends.some((q) => size(minus(at(i), q)) < near))
 }
 
 const facingOf = ([a, b, c]: Triangle, at: (i: number) => Point): Point => {

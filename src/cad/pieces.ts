@@ -30,8 +30,14 @@ export interface PieceOptions {
 
 /** Never more than this. */
 const MOST = 32
+/** How small a difference is worth a cut, against the first try, when something is still blocked after it. */
+const FINER = [0.1, 0.01]
+/** The same, for when the first try cut so finely that it ran out of pieces. */
+const COARSER = [25]
 /** Reaching this far into open space can be put down to following a curve with flat sides. Millimetres. */
 const SLIGHT = 1.5
+/** Closer than this is touching. Millimetres. */
+const TOUCHING = 0.01
 /** Past this many, a cut has to be worth it. */
 const ENOUGH = 8
 /** MuJoCo takes up to 64 points a piece, and a slab has two of each. */
@@ -98,17 +104,12 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
   const plain = filled.length ? null : asOneShape(body, axes, whole)
   const simple = plain && intrusion(lib, [body.hull()], body) < span * 2e-3 ? plain : null
 
-  /** Turns a lump so that `axis` points up. */
-  const upright = (m: Manifold, axis: Vec3) => {
-    const [u, v] = frame(axis)
-    return m.transform([u[0], v[0], axis[0], 0, u[1], v[1], axis[1], 0, u[2], v[2], axis[2], 0, 0, 0, 0, 1])
-  }
-  const measure = (m: Manifold): Lump => {
+  const measure = (m: Manifold, care: number): Lump => {
     const volume = m.volume()
     const hull = m.hull()
     const lump: Lump = { solid: m, volume, excess: Math.max(0, hull.volume() - volume), axis: null }
     hull.delete()
-    if (lump.excess < whole * 1e-4) return lump
+    if (lump.excess < whole * 1e-4 * care) return lump
     for (const axis of axes) {
       const up = upright(m, axis)
       const { min, max } = up.boundingBox()
@@ -125,7 +126,7 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
   const planes = features.faces.map((f) => ({ normal: f.normal, height: dot(f.normal, mm(f.pos)) }))
     .filter((p, i, all) => !all.slice(0, i).some((q) => Math.abs(Math.abs(dot(p.normal, q.normal)) - 1) < 1e-4 && Math.abs(Math.abs(p.height) - Math.abs(q.height)) < span * 1e-4 && dot(p.normal, q.normal) * p.height * q.height >= 0))
     .slice(0, 40)
-  const cut = (lump: Lump, most: number): Lump[] | null => {
+  const cut = (lump: Lump, most: number, care: number): Lump[] | null => {
     const attempt = (candidates: typeof planes, need: number) => {
       let best: { parts: Lump[]; score: number } | null = null
       for (const { normal, height } of candidates) {
@@ -133,11 +134,11 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
         const lost = Math.min(above.volume(), below.volume()) < lump.volume * 1e-3
         const solids = lost ? [] : [above, below].flatMap((m) => m.decompose()).filter((m) => m.volume() > whole * 1e-6)
         const useless = lost || solids.length > most
-        const parts = useless ? [] : solids.map(measure)
+        const parts = useless ? [] : solids.map((s) => measure(s, care))
         above.delete()
         below.delete()
         // Of two cuts that do as well, take the one that leaves fewer pieces.
-        const score = parts.reduce((sum, p) => sum + p.excess, 0) + parts.length * whole * 1e-3
+        const score = parts.reduce((sum, p) => sum + p.excess, 0) + parts.length * whole * 1e-3 * care
         if (useless || score > need || (best && score >= best.score)) for (const p of parts) p.solid.delete()
         else {
           for (const p of best?.parts ?? []) p.solid.delete()
@@ -157,32 +158,67 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
     return attempt([...planes, ...slices], lump.excess * 0.92)?.parts ?? null
   }
 
-  const lumps = body.decompose().map(measure)
-  while (lumps.length < MOST * 0.75) {
-    const left = lumps.reduce((sum, l) => sum + l.excess, 0)
-    if (left < whole * 0.005 || (lumps.length >= ENOUGH && left < whole * 0.03)) break
-    const worst = lumps.filter((l) => !l.stuck).toSorted((a, b) => b.excess - a.excess)[0]
-    if (!worst || worst.excess < whole * 0.002) break
-    const parts = cut(worst, MOST - lumps.length + 1)
-    if (parts) lumps.splice(lumps.indexOf(worst), 1, ...parts)
-    else worst.stuck = true
+  const lumpsOf = (care: number): Lump[] => {
+    const lumps: Lump[] = body.decompose().map((m) => measure(m, care))
+    while (lumps.length < MOST * 0.75) {
+      const left = lumps.reduce((sum, l) => sum + l.excess, 0)
+      if (left < whole * 0.005 * care || (lumps.length >= ENOUGH && left < whole * 0.03 * care)) break
+      const worst = lumps.filter((l) => !l.stuck).toSorted((a, b) => b.excess - a.excess)[0]
+      if (!worst || worst.excess < whole * 0.002 * care) break
+      const parts = cut(worst, MOST - lumps.length + 1, care)
+      if (parts) lumps.splice(lumps.indexOf(worst), 1, ...parts)
+      else worst.stuck = true
+    }
+    return lumps
+  }
+  /** Null if it ran out of pieces and that's no use, because the one before did too. Measuring it would be slow. */
+  const attempt = (lumps: Lump[], enough: boolean) => {
+    const { hulls, open, short } = hullsOf(lib, lumps, features, small)
+    if (short && enough) return null
+    const joined = joinUp(lib, hulls, open, whole)
+    return { hulls: joined, short, lumps: lumps.length, over: simple ? 0 : intrusion(lib, joined.map((h) => wrap(lib, h)), body) }
   }
 
-  // Now cut each lump into pieces. If there are too many, let thin walls go, then use fewer sides, then fill the smallest holes first.
+  let best = attempt(lumpsOf(1), false)!
+  // One hole can be next to nothing of a big part, so its size alone doesn't say whether it's worth a cut.
+  for (const care of best.short ? COARSER : FINER) {
+    if (best.over <= SLIGHT) break
+    const lumps = lumpsOf(care)
+    if (best.short && lumps.length === best.lumps) continue
+    const next = attempt(lumps, best.short)
+    if (next && next.over < best.over * 0.9) best = next
+  }
+  const { hulls, over } = best
+  const missing = worstGap(simple ? [depthIn(simple)] : hulls.map((h) => depthInHull(lib, h)), fromManifold(body))
+  return { simple, hulls, gap: Math.max(missing, over / MM), filled, blocked: over > SLIGHT ? (over * 2) / MM : 0 }
+}
+
+/** Turns a lump so that `axis` points up. */
+function upright(m: Manifold, axis: Vec3): Manifold {
+  const [u, v] = frame(axis)
+  return m.transform([u[0], v[0], axis[0], 0, u[1], v[1], axis[1], 0, u[2], v[2], axis[2], 0, 0, 0, 0, 1])
+}
+
+/** Each lump as convex pieces, and the space left open in them. `short` if there weren't enough pieces for them all. */
+function hullsOf(lib: ManifoldToplevel, lumps: readonly Lump[], features: Features, small: number): { hulls: Vec3[][]; open: Manifold[]; short: boolean } {
+  // Cut each lump into pieces. If there are too many, follow slots less closely, then let thin walls go, then use fewer sides, then
+  // fill the smallest holes first.
   let hulls: Vec3[][] = []
-  let open: { at: Vec3; axis: Vec3; radius: number; length: number }[] = []
+  let open: Manifold[] = []
+  let short = false
   const radii = [...new Set(features.holes.map((h) => h.radius))].sort((a, b) => a - b)
   const outlines = lumps.map((l) => (l.axis ? outlineOf(lib, upright(l.solid, l.axis)) : null))
-  const plans = [[8, 24], [8, 12], [6, 8], [6, 6], [4, 4]].map(([sides, finest]) => ({ sides: sides!, finest: finest!, fill: 0 }))
-  for (const r of [...radii.map((r) => r * 1.001), Infinity]) plans.push({ sides: 4, finest: 4, fill: r })
-  for (const { sides, finest, fill } of plans) {
+  const plans = [[8, 24], [8, 24], [8, 12], [6, 8], [6, 6], [4, 4]].map(([sides, finest], i) => ({ sides: sides!, finest: finest!, fill: 0, each: i ? 0 : ENOUGH }))
+  for (const r of [...radii.map((r) => r * 1.001), Infinity]) plans.push({ sides: 4, finest: 4, fill: r, each: 0 })
+  for (const { sides, finest, fill, each } of plans) {
     hulls = []
     open = []
+    short = fill > 0
     let tooMany = false
     for (const [i, lump] of lumps.entries()) {
       const flat = outlines[i]
       // Every lump after this one needs a piece too.
-      const slab = flat && slabs(lib, flat, sides, finest, Math.max(fill * MM, small * MM / 2), MOST - hulls.length - (lumps.length - 1 - i))
+      const slab = flat && slabs(lib, flat, { sides, finest, each, smallest: Math.max(fill * MM, small * MM / 2) }, MOST - hulls.length - (lumps.length - 1 - i))
       if (!slab) {
         // Wrapping it whole is the last resort, not the first.
         if (flat && fill !== Infinity) {
@@ -195,19 +231,15 @@ export function piecesOf(lib: ManifoldToplevel, solid: Manifold, features: Featu
       const [u, v] = frame(lump.axis!)
       const back = ([x, y]: P, up: number): Vec3 => along(along(along([0, 0, 0], u, x), v, y), lump.axis!, up)
       for (const piece of slab.pieces) hulls.push([slab.low, slab.high].flatMap((h) => piece.map((p) => back(p, h).map((n) => n / MM) as Vec3)))
-      for (const h of slab.open) open.push({ at: back([h.x, h.y], slab.low), axis: lump.axis!, radius: h.radius, length: slab.high - slab.low })
+      if (slab.open.length) open.push(sectionOf(lib, slab.open).extrude(slab.high - slab.low).transform([...u, 0, ...v, 0, ...lump.axis!, 0, ...back([0, 0], slab.low), 1]))
     }
     if (!tooMany) break
   }
-
-  hulls = joinUp(lib, hulls, open, whole)
-  const missing = worstGap(simple ? [depthIn(simple)] : hulls.map((h) => depthInHull(lib, h)), fromManifold(body))
-  const over = simple ? 0 : intrusion(lib, hulls.map((h) => wrap(lib, h)), body)
-  return { simple, hulls, gap: Math.max(missing, over / MM), filled, blocked: over > SLIGHT ? (over * 2) / MM : 0 }
+  return { hulls, open, short }
 }
 
-/** A slab's shadow along z, with fewer and fewer points on everything but its round holes. */
-interface Outline { low: number; high: number; round: P[][]; simpler: { loops: P[][]; last: boolean }[] }
+/** A slab's shadow along z, with fewer and fewer points on everything but its round holes. `others` are the openings that aren't round. */
+interface Outline { low: number; high: number; round: P[][]; others: P[][]; simpler: { loops: P[][]; last: boolean }[] }
 
 function outlineOf(lib: ManifoldToplevel, up: Manifold): Outline {
   const { min, max } = up.boundingBox()
@@ -242,7 +274,7 @@ function outlineOf(lib: ManifoldToplevel, up: Manifold): Outline {
   }
   outside.delete()
   for (const { section } of openings) section.delete()
-  return { low: min[2], high: max[2], round, simpler }
+  return { low: min[2], high: max[2], round, others: openings.map((o) => o.loop.toReversed()), simpler }
 }
 
 const sectionOf = (lib: ManifoldToplevel, loops: readonly P[][]) => new lib.CrossSection(loops.map((l) => l.map(([x, y]): [number, number] => [x, y])))
@@ -265,8 +297,8 @@ function sticksOut(loop: readonly P[], area: readonly P[][]): number {
   return worst
 }
 
-/** One slab as flat pieces. Null if that would take too many. */
-function slabs(lib: ManifoldToplevel, { low, high, round, simpler }: Outline, sides: number, finest: number, smallest: number, most: number) {
+/** One slab as flat pieces, with `each` more to spend on every opening that isn't round. Null if that would take too many. */
+function slabs(lib: ManifoldToplevel, { low, high, round, others, simpler }: Outline, { sides, finest, each, smallest }: { sides: number; finest: number; each: number; smallest: number }, most: number) {
   for (const { loops, last } of simpler) {
     const flat = squareOff([...loops, ...round], sides, smallest, finest)
     // Widened openings can run into each other or off the edge.
@@ -274,8 +306,9 @@ function slabs(lib: ManifoldToplevel, { low, high, round, simpler }: Outline, si
     const pieces = convexPieces(section.toPolygons() as P[][], most)
     section.delete()
     if (!pieces) continue
-    if (pieces.length - flat.open.length * sides > ENOUGH && !last) continue
-    return { pieces: pieces.map((p) => trim(p, CORNERS)), low, high, open: flat.open }
+    if (pieces.length - flat.open.length * sides > ENOUGH + others.length * each && !last) continue
+    const circles = flat.open.map(({ x, y, radius }) => Array.from({ length: 24 }, (_, i): P => [x + radius * 0.98 * Math.cos((i * Math.PI) / 12), y + radius * 0.98 * Math.sin((i * Math.PI) / 12)]))
+    return { pieces: pieces.map((p) => trim(p, CORNERS)), low, high, open: [...circles, ...others] }
   }
   return null
 }
@@ -312,20 +345,23 @@ function asOneShape(body: Manifold, axes: readonly Vec3[], volume: number): Coll
 
 const wrap = (lib: ManifoldToplevel, points: readonly Vec3[]) => lib.Manifold.hull(points.map((p): Vec3 => [p[0] * MM, p[1] * MM, p[2] * MM]))
 
-/** Joins neighbours whose shared wrapping adds next to nothing, but never across an open hole. */
-function joinUp(lib: ManifoldToplevel, hulls: Vec3[][], open: readonly { at: Vec3; axis: Vec3; radius: number; length: number }[], whole: number): Vec3[][] {
-  const clear = open.map((h) => {
-    const [u, v] = frame(h.axis)
-    return lib.Manifold.cylinder(h.length, h.radius * 0.98, h.radius * 0.98, 24).transform([...u, 0, ...v, 0, ...h.axis, 0, ...h.at, 1])
-  })
-  const out = hulls.map((points) => ({ points, volume: wrap(lib, points).volume() })).filter((h) => h.volume > whole * 1e-7)
+/** Joins pieces that touch and whose shared wrapping adds next to nothing, but never across an opening. */
+function joinUp(lib: ManifoldToplevel, hulls: Vec3[][], open: readonly Manifold[], whole: number): Vec3[][] {
+  const out = hulls.map((points) => {
+    const solid = wrap(lib, points)
+    return { points, solid, volume: solid.volume() }
+  }).filter((h) => h.volume > whole * 1e-7)
   for (let merged = true; merged;) {
     merged = false
     for (let i = 0; i < out.length && !merged; i++) for (let j = i + 1; j < out.length && !merged; j++) {
-      const both = wrap(lib, [...out[i]!.points, ...out[j]!.points])
+      const [a, b] = [out[i]!, out[j]!]
+      const both = wrap(lib, [...a.points, ...b.points])
       const volume = both.volume()
-      if (volume - out[i]!.volume - out[j]!.volume < whole * 5e-4 && clear.every((c) => both.intersect(c).volume() < c.volume() * 1e-4)) {
-        out[i] = { points: outline(fromManifold(both)), volume }
+      // Next to nothing of the whole part can still be a bar from one thin piece to another, so it has to be little of them too.
+      const added = volume - a.volume - b.volume
+      if (added < Math.min(whole * 5e-4, (a.volume + b.volume) * 0.1) && a.solid.minGap(b.solid, TOUCHING) < TOUCHING && open.every((o) => both.intersect(o).volume() < whole * 1e-6)) {
+        const points = outline(fromManifold(both))
+        out[i] = { points, solid: wrap(lib, points), volume }
         out.splice(j, 1)
         merged = true
       }
