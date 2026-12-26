@@ -10,31 +10,25 @@ export type Pulled = { point: string; to: Point } | { circle: string; radius: nu
 export type Solved =
   /** `already` names rules that were true without being asked for. */
   | { ok: true; sketch: Sketch; free: number; already: string[] }
-  /** The rules that can't all be true at once. */
-  | { ok: false; clashes: string[] }
+  /** The rules that can't all be true at once, or the curves that would have to shrink to nothing. */
+  | { ok: false; clashes: string[]; squashed: string[] }
 
 /** Rules that need more than one constraint are numbered after a slash, so any answer about one still names the rule. */
 const ruleOf = (id: string) => id.split('/')[0]!
 
 function constraints(s: Sketch, r: Rule): SketchPrimitive[] {
   const { id } = r
-  const round = (curve: string) => s.curves.find((c) => c.id === curve)?.type === 'arc' ? 'arc' : 'circle'
   switch (r.type) {
     case 'level': return [{ id, type: 'horizontal_pp', p1_id: r.a, p2_id: r.b }]
     case 'upright': return [{ id, type: 'vertical_pp', p1_id: r.a, p2_id: r.b }]
     case 'distance': return [r.along
       ? { id, type: 'difference', param1: { o_id: r.a, prop: r.along }, param2: { o_id: r.b, prop: r.along }, difference: r.value }
       : { id, type: 'p2p_distance', p1_id: r.a, p2_id: r.b, distance: r.value }]
-    case 'diameter': return [round(r.curve) === 'arc' ? { id, type: 'arc_diameter', a_id: r.curve, diameter: r.value } : { id, type: 'circle_diameter', c_id: r.curve, diameter: r.value }]
+    case 'diameter': return [{ id, type: 'circle_diameter', c_id: r.curve, diameter: r.value }]
     case 'angle': return [{ id, type: 'l2l_angle_ll', l1_id: r.a, l2_id: r.b, angle: (r.value * Math.PI) / 180 }]
     case 'parallel': return [{ id, type: 'parallel', l1_id: r.a, l2_id: r.b }]
     case 'square': return [{ id, type: 'perpendicular_ll', l1_id: r.a, l2_id: r.b }]
-    case 'equal': {
-      if (isLine(s, r.a)) return [{ id, type: 'equal_length', l1_id: r.a, l2_id: r.b }]
-      const [a, b] = [round(r.a), round(r.b)]
-      if (a === b) return [a === 'arc' ? { id, type: 'equal_radius_aa', a1_id: r.a, a2_id: r.b } : { id, type: 'equal_radius_cc', c1_id: r.a, c2_id: r.b }]
-      return [{ id, type: 'equal_radius_ca', c1_id: a === 'circle' ? r.a : r.b, a2_id: a === 'arc' ? r.a : r.b }]
-    }
+    case 'equal': return [isLine(s, r.a) ? { id, type: 'equal_length', l1_id: r.a, l2_id: r.b } : { id, type: 'equal_radius_cc', c1_id: r.a, c2_id: r.b }]
     case 'touch': {
       const [a, b] = isLine(s, r.b) ? [r.b, r.a] : [r.a, r.b]
       const joined = sharedEnd(s, a, b)
@@ -46,15 +40,12 @@ function constraints(s: Sketch, r: Rule): SketchPrimitive[] {
           const l = s.curves.find((c) => c.id === a) as { a: string; b: string }
           return [{ id, type: 'perpendicular_pppp', l1p1_id: l.a, l1p2_id: l.b, l2p1_id: middle(b), l2p2_id: joined }]
         }
-        return [round(b) === 'arc' ? { id, type: 'tangent_la', l_id: a, a_id: b } : { id, type: 'tangent_lc', l_id: a, c_id: b }]
+        return [{ id, type: 'tangent_lc', l_id: a, c_id: b }]
       }
       if (joined) return [{ id, type: 'point_on_line_ppp', p_id: joined, lp1_id: middle(a), lp2_id: middle(b) }]
-      if (round(a) === round(b)) return [round(a) === 'arc' ? { id, type: 'tangent_aa', a1_id: a, a2_id: b } : { id, type: 'tangent_cc', c1_id: a, c2_id: b }]
-      return [{ id, type: 'tangent_ca', c_id: round(a) === 'circle' ? a : b, a_id: round(a) === 'arc' ? a : b }]
+      return [{ id, type: 'tangent_cc', c1_id: a, c2_id: b }]
     }
-    case 'on': return [isLine(s, r.curve)
-      ? { id, type: 'point_on_line_pl', p_id: r.point, l_id: r.curve }
-      : round(r.curve) === 'arc' ? { id, type: 'point_on_arc', p_id: r.point, a_id: r.curve } : { id, type: 'point_on_circle', p_id: r.point, c_id: r.curve }]
+    case 'on': return [isLine(s, r.curve) ? { id, type: 'point_on_line_pl', p_id: r.point, l_id: r.curve } : { id, type: 'point_on_circle', p_id: r.point, c_id: r.curve }]
     case 'middle': return [{ id, type: 'p2p_symmetric_ppp', p1_id: r.a, p2_id: r.b, p_id: r.point }]
     case 'mirror': return [{ id, type: 'p2p_symmetric_ppl', p1_id: r.a, p2_id: r.b, l_id: r.line }]
     case 'pin': return [{ id: `${id}/x`, type: 'coordinate_x', p_id: r.point, x: r.at[0] }, { id: `${id}/y`, type: 'coordinate_y', p_id: r.point, y: r.at[1] }]
@@ -88,10 +79,11 @@ export class SketchSolver {
       ...s.curves.flatMap((c): SketchPrimitive[] => {
         if (c.type === 'line') return [{ id: c.id, type: 'line', p1_id: c.a, p2_id: c.b }]
         if (c.type === 'circle') return [{ id: c.id, type: 'circle', c_id: c.c, radius: c.r }]
-        const { radius, from, sweep } = arcOf(s, c)
+        // The solver has arcs of its own, but it keeps their angles as unknowns and often gives up when one has to move.
         return [
-          { id: c.id, type: 'arc', c_id: c.c, radius, start_angle: from, end_angle: from + sweep, start_id: c.a, end_id: c.b },
-          { id: `${c.id}/ends`, type: 'arc_rules', a_id: c.id },
+          { id: c.id, type: 'circle', c_id: c.c, radius: arcOf(s, c).radius },
+          { id: `${c.id}/a`, type: 'point_on_circle', p_id: c.a, c_id: c.id },
+          { id: `${c.id}/b`, type: 'point_on_circle', p_id: c.b, c_id: c.id },
         ]
       }),
       ...s.rules.flatMap((r) => constraints(s, r)),
@@ -102,7 +94,7 @@ export class SketchSolver {
     gcs.solve()
     gcs.apply_solution()
     const clashing = [...new Set(gcs.get_gcs_conflicting_constraints().map(ruleOf))].filter((id) => s.rules.some((r) => r.id === id))
-    if (clashing.length) return { ok: false, clashes: clashing }
+    if (clashing.length) return { ok: false, clashes: clashing, squashed: [] }
 
     const next: Sketch = {
       points: Object.fromEntries(Object.keys(s.points).map((id) => {
@@ -115,7 +107,7 @@ export class SketchSolver {
     // The solver sometimes settles for the nearest it can get, so look for ourselves.
     const wrong = broken(next)
     const tiny = next.curves.filter((c) => (c.type === 'circle' ? c.r < 0.01 : same(pointIn(next, c.a), pointIn(next, c.b)))).map((c) => c.id)
-    if (wrong.length || tiny.length) return { ok: false, clashes: wrong.filter((id) => s.rules.some((r) => r.id === id)) }
+    if (wrong.length || tiny.length) return { ok: false, clashes: wrong.filter((id) => s.rules.some((r) => r.id === id)), squashed: tiny }
     return { ok: true, sketch: next, free: gcs.gcs.dof(), already: [...new Set(gcs.get_gcs_redundant_constraints().map(ruleOf))] }
   }
 }
