@@ -63,14 +63,14 @@ export interface BenchApi {
   readonly get: () => BenchState
   /** Clears the bench and puts this on it, at the start. */
   open(setup: Setup): void
-  /** Puts a changed robot on the bench, back at the start. `part` is added first, as `addPart` would. */
-  setRobot(robot: RobotFile, part?: PartFile): void
+  /** Puts a changed robot on the bench, back at the start. `parts` are added first, as `addPart` would. */
+  setRobot(robot: RobotFile, ...parts: PartFile[]): void
   /** Puts a changed world on the bench, with the robot back at the start. */
   setTask(task: TaskFile): void
   /** Until it's given null. */
   arrange(arranging: Arranging | null): void
-  /** Adds a part to the library, or replaces one of the person's own. Shipped parts can't be replaced. */
-  addPart(part: PartFile): void
+  /** Adds parts to the library, or replaces the person's own. Shipped parts can't be replaced. */
+  addPart(...parts: PartFile[]): void
   edit(sketch: string): void
   /** Compiles the sketch and, if that works, runs it from the start. Asked again while compiling, it gives the same answer. */
   upload(): Promise<Build>

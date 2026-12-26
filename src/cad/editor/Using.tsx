@@ -1,21 +1,22 @@
 // A finished shape: put it on the robot, or save it to print.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BenchApi } from '../../app/panel.ts'
 import type { PartFile } from '../../core/format.ts'
 import { Facts } from '../import/Facts.tsx'
 import type { Imported } from '../import/import.ts'
-import { Placing } from '../import/Placing.tsx'
+import { Placing, type Memory } from '../import/Placing.tsx'
 import { Preview } from '../import/preview.ts'
-import { MATERIALS, idFrom } from '../looks.ts'
-import { makePart } from '../make-part.ts'
+import { MATERIALS } from '../looks.ts'
+import { makePart, twinOf } from '../make-part.ts'
 import type { Design } from './design.ts'
 import type { EditorJob } from './job.ts'
-import { partFrom } from './part.ts'
+import { partFrom, standing } from './part.ts'
 
-interface Props { bench: BenchApi; design: Design; part: Imported; job: EditorJob; onBack: () => void }
+/** What this design is called in the library, and where it went, so changing the shape changes the one on the robot. */
+export interface Used { id: string; placed: { current: Memory | null } }
+interface Props { bench: BenchApi; design: Design; part: Imported; job: EditorJob; used: Used; onBack: () => void }
 
-export function Using({ bench, design, part, job, onBack }: Props) {
-  const { library } = useSyncExternalStore(bench.subscribe, bench.get)
+export function Using({ bench, design, part, job, used, onBack }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [pieces, setPieces] = useState(false)
@@ -30,10 +31,14 @@ export function Using({ bench, design, part, job, onBack }: Props) {
   useEffect(() => preview?.show(part, color, finish), [preview, part, color, finish])
   useEffect(() => preview?.showPieces(pieces), [preview, pieces, part])
 
-  // The library changes when this is added to it, which mustn't give it another name.
-  const taken = useRef(library)
-  const file = useMemo((): PartFile => makePart(partFrom(design, part, idFrom(design.name, taken.current))), [design, part])
-  useEffect(() => bench.addPart(file), [bench, file])
+  const [file, twin] = useMemo(() => {
+    const whole = partFrom(design, part, used.id)
+    // Whatever is on the robot is held by places marked on it before, so it keeps them.
+    const marked = (p: PartFile): PartFile => ({ ...p, ports: bench.get().library.get(p.id)?.ports ?? [] })
+    return [marked(makePart(whole)), marked(twinOf(whole))]
+  }, [bench, design, part, used])
+  const features = useMemo(() => standing(part.features), [part])
+  useEffect(() => bench.addPart(file, ...(bench.get().library.has(twin.id) ? [twin] : [])), [bench, file, twin])
 
   const save = async (kind: 'step' | 'stl' | 'design') => {
     setProblem(null)
@@ -50,7 +55,7 @@ export function Using({ bench, design, part, job, onBack }: Props) {
       <div className="import-view" ref={host} />
       <Facts part={part} material={design.material} pieces={pieces} onPieces={setPieces} />
       {problem && <p className="import-error" role="alert">{problem}.</p>}
-      <Placing bench={bench} part={file} features={part.features} preview={preview} />
+      <Placing bench={bench} part={file} twin={twin} features={features} preview={preview} memory={used.placed} />
       <section className="saves">
         <h2>Save it</h2>
         <div className="import-buttons">

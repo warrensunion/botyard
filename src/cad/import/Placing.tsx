@@ -4,21 +4,37 @@ import type { BenchApi } from '../../app/panel.ts'
 import type { PartFile } from '../../core/format.ts'
 import type { Features } from '../features.ts'
 import { clashes } from './clash.ts'
-import { bestWay, movable, placesOn, putOn, roomAt, takeOff, type Placed, type Way } from './mount.ts'
+import { bestWay, movable, otherJaw, placesOn, putOn, putPair, roomAt, takeOff, type Placed, type Way } from './mount.ts'
 import { BASE_COLOR, HOLD_COLOR, samePick, type Picked, type Preview } from './preview.ts'
 
 interface Choice { to: string; holds: string; base: Picked | null; face: Picked | null }
+/** What's on the robot now: the part, and its mirror image if that went on too. */
+interface On { placed: Placed[]; way: Way; through: string[] }
+/** Kept by a caller that takes this panel away and brings it back, so the part can still be taken off. */
+export interface Memory { choice: Pick<Choice, 'to' | 'holds'>; on: On }
 
-export function Placing({ bench, part, features, preview, onDone }: { bench: BenchApi; part: PartFile; features: Features; preview: Preview | null; onDone?: () => void }) {
+interface Props {
+  bench: BenchApi
+  part: PartFile
+  /** Its mirror image, for the other jaw of a gripper. */
+  twin?: PartFile
+  features: Features
+  preview: Preview | null
+  memory?: { current: Memory | null }
+  onDone?: () => void
+}
+
+export function Placing({ bench, part, twin, features, preview, memory, onDone }: Props) {
   const { robot, library } = useSyncExternalStore(bench.subscribe, bench.get)
-  const [wanted, setWanted] = useState<Choice>({ to: '', holds: '', base: null, face: null })
+  const [wanted, setWanted] = useState<Choice>({ to: '', holds: '', ...memory?.current?.choice, base: null, face: null })
   const [asking, setAsking] = useState<'base' | 'face'>('base')
-  const [placed, setPlaced] = useState<(Placed & { way: Way; through: string[] }) | null>(null)
+  const [placed, setPlaced] = useState<On | null>(memory?.current?.on ?? null)
+  const [paired, setPaired] = useState((placed?.placed.length ?? 2) > 1)
   const [problem, setProblem] = useState<string | null>(null)
 
   // Another example on the bench is a robot that never had this part.
-  const on = placed && robot.parts[placed.instance]?.part === part.id ? placed : null
-  const bare = on ? takeOff(robot, on) : robot
+  const on = placed && robot.parts[placed.placed[0]!.instance]?.part === part.id ? placed : null
+  const bare = on ? on.placed.reduceRight(takeOff, robot) : robot
   const holdable = movable(bare, library)
   /** The same choice, without anything this robot doesn't have. */
   const valid = (c: Choice): Choice => {
@@ -32,14 +48,17 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
   const spot = (p: Picked) => (p.kind === 'hole' ? features.holes : features.faces)[p.index]!
 
   /** Always starts from the robot without the part, so changing a choice never stacks up. */
-  const put = (c: Choice, way?: Way) => {
+  const put = (c: Choice, way?: Way, both = paired) => {
     const base = { spot: spot(c.base!), to: c.to }
     const held = c.holds ? { spot: spot(c.face!), instance: c.holds } : null
     try {
       const w = way ?? bestWay(bare, library, part, base, held)
-      const done = putOn(bare, library, part, base, held, w)
-      bench.setRobot(done.robot, done.part)
-      setPlaced({ ...done.placed, way: w, through: clashes(done.robot, new Map([...library, [done.part.id, done.part]]), done.placed.instance, c.holds || null) })
+      const one = putOn(bare, library, part, base, held, w)
+      const pair = both && twin && !held && otherJaw(bare, library, c.to) ? putPair(bare, library, [part, twin], base, w) : null
+      const next: On = { placed: pair?.placed ?? [one.placed], way: w, through: clashes(one.robot, new Map([...library, [one.part.id, one.part]]), one.placed.instance, c.holds || null) }
+      if (memory) memory.current = { choice: { to: c.to, holds: c.holds }, on: next }
+      setPlaced(next)
+      bench.setRobot(pair?.robot ?? one.robot, ...(pair?.parts ?? [one.part]))
       setProblem(null)
     } catch (e) {
       setProblem((e as Error).message)
@@ -47,6 +66,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
   }
   const takeItOff = () => {
     bench.setRobot(bare)
+    if (memory) memory.current = null
     setPlaced(null)
     setProblem(null)
   }
@@ -78,6 +98,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
   })
 
   const room = on ? roomAt(bare, library, choice.to) : [0, 0]
+  const jaws = twin && !choice.holds && choice.to && otherJaw(bare, library, choice.to)
   const slide = (axis: 0 | 1, by: number) => on && put(choice, { ...on.way, slide: axis ? [on.way.slide[0], by] : [by, on.way.slide[1]] })
   return (
     <div className="import-form">
@@ -87,7 +108,7 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
           {places.map((p) => <option key={p.ref} value={p.ref}>{p.label}</option>)}
         </select>
       </label>
-      <FaceButton color={BASE_COLOR} active={asking === 'base'} chosen={choice.base !== null} onClick={() => setAsking('base')} which="the face that sits there">
+      <FaceButton color={BASE_COLOR} active={asking === 'base'} chosen={choice.base !== null} onClick={() => setAsking('base')} which="the face that sits there" say={on && !choice.base ? 'It’s on. Click another face to move it' : undefined}>
         {underside >= 0 && !samePick(choice.base, below) && <button type="button" className="link" onClick={() => pickBase(below)}>Use the underside</button>}
       </FaceButton>
       <label>Holds
@@ -100,9 +121,15 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
         </select>
       </label>
       {choice.holds && <FaceButton color={HOLD_COLOR} active={asking === 'face'} chosen={choice.face !== null} onClick={() => setAsking('face')} which="the face that holds it" />}
+      {jaws && (
+        <label className="tick"><input type="checkbox" checked={paired} onChange={(e) => {
+          setPaired(e.target.checked)
+          if (on && ready(choice)) put(choice, on.way, e.target.checked)
+        }} />Put its mirror image on the other jaw</label>
+      )}
       {problem && <p className="import-error" role="alert">{problem}.</p>}
       {on && on.through.length > 0 && <p className="import-notes" role="status">It goes through {listed(on.through)}. Turn it, slide it, or pick another face to sit on.</p>}
-      {on && (
+      {on && ready(choice) && (
         <>
           <Turns label="Turn it" value={on.way.turn} onChange={(turn) => put(choice, { ...on.way, turn })} />
           {choice.holds && <Turns label="Turn what it holds" value={on.way.heldTurn} onChange={(heldTurn) => put(choice, { ...on.way, heldTurn })} />}
@@ -120,12 +147,12 @@ export function Placing({ bench, part, features, preview, onDone }: { bench: Ben
 
 const listed = (names: string[]) => new Intl.ListFormat('en').format(names.map((n) => `the ${n}`))
 
-function FaceButton({ color, active, chosen, which, onClick, children }: { color: string; active: boolean; chosen: boolean; which: string; onClick: () => void; children?: ReactNode }) {
+function FaceButton({ color, active, chosen, which, say, onClick, children }: { color: string; active: boolean; chosen: boolean; which: string; say?: string | undefined; onClick: () => void; children?: ReactNode }) {
   return (
     <div className="face-choice" data-more={children !== undefined || undefined}>
       <button type="button" className="face-button" aria-pressed={active} onClick={onClick}>
         <i style={{ borderColor: color, background: chosen ? color : undefined }} />
-        <span>{chosen ? `Got ${which}` : active ? `Click ${which}, or drag to turn it` : `Choose ${which}`}</span>
+        <span>{say ?? (chosen ? `Got ${which}` : active ? `Click ${which}, or drag to turn it` : `Choose ${which}`)}</span>
       </button>
       {children}
     </div>

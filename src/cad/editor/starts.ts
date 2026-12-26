@@ -1,4 +1,5 @@
 // Something to begin from, so nobody faces an empty bench.
+import notched from '../../../parts/finger-notched/design.json' with { type: 'json' }
 import { Design } from './design.ts'
 
 export interface Start { name: string; about: string; design: Design }
@@ -31,10 +32,11 @@ export const STARTS: Start[] = [
     { type: 'hole', id: 'hole-1', on: 'pull-1.line-3', at: [[-12, 18], [12, 18]], diameter: 3.4 },
     { type: 'round', id: 'round-1', edges: [['pull-1.line-3', 'pull-1.line-4']], radius: 3 },
   ]),
-  start('Gripper finger', 'Fits the bare gripper. Bottom to the jaw, flat face to the other finger', [
+  start('Gripper finger', 'A flat one. Its bottom goes on the jaw, and its right side faces the other finger', [
     { type: 'box', id: 'foot', size: [20, 16, 4], at: [0, 0, 0] },
     { type: 'box', id: 'blade', size: [8, 16, 53], at: [8, 0, 0] },
   ]),
+  { name: 'Notched finger', about: 'The one that lifts the can. Change it and try yours', design: Design.parse(notched) },
   start('Wheel', 'A tyre-sized disc with a hub and five holes', [
     { type: 'cylinder', id: 'rim', diameter: 60, height: 8 },
     { type: 'cylinder', id: 'hub', diameter: 14, height: 16 },

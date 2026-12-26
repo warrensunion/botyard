@@ -1,9 +1,8 @@
 // Turns a solid into a part file, which is all the rest of RoboRig ever sees of it.
-import { PartFile, type Material, type Shape, type Vec3 } from '../core/format.ts'
+import { PartFile, type Material, type Port, type Quat, type Shape, type Vec3 } from '../core/format.ts'
 import { DENSITY, MATERIAL_SOURCES } from '../core/materials.ts'
-import type { Quat } from '../core/format.ts'
 import type { z } from 'zod'
-import type { Port } from '../core/format.ts'
+import { toDataUrl, writeGlb } from './glb.ts'
 import type { MassProperties, TriMesh } from './solid.ts'
 
 export interface NewPart {
@@ -68,6 +67,12 @@ export function mirrored(p: NewPart): NewPart {
     ...(p.simple ? { simple: { ...p.simple, ...flipPose({ pos: p.simple.pos ?? [0, 0, 0], quat: p.simple.quat ?? UPRIGHT }) } } : {}),
     ...(p.ports ? { ports: p.ports.map((s) => ({ ...s, ...flipPose({ pos: s.pos, quat: s.quat ?? UPRIGHT }) })) } : {}),
   }
+}
+
+/** The other one of a pair, as a part of its own. */
+export function twinOf(p: NewPart): PartFile {
+  const twin = mirrored(p)
+  return makePart({ ...twin, id: `${p.id}-mirrored`, name: `${p.name}, mirrored`, ...(p.display ? { display: toDataUrl(writeGlb(twin.surface)) } : {}) })
 }
 
 /** Up to 64 of the shape's own outermost points. Their hull never sticks out past the shape's own hull. */

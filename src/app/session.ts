@@ -156,8 +156,8 @@ export class Session implements BenchApi {
     this.send({ type: 'rate', rate })
   }
 
-  setRobot(robot: RobotFile, part?: PartFile): void {
-    this.set({ robot, ...(part ? this.partsWith(part) : {}) })
+  setRobot(robot: RobotFile, ...parts: PartFile[]): void {
+    this.set({ robot, ...(parts.length ? this.partsWith(...parts) : {}) })
     this.load(false)
   }
 
@@ -171,15 +171,15 @@ export class Session implements BenchApi {
     this.onArrange?.(arranging)
   }
 
-  private partsWith(part: PartFile): Pick<State, 'custom' | 'library'> {
-    const custom = [...this.state.custom.filter((p) => p.id !== part.id), part]
+  private partsWith(...parts: PartFile[]): Pick<State, 'custom' | 'library'> {
+    const custom = [...this.state.custom.filter((p) => parts.every((q) => q.id !== p.id)), ...parts]
     return { custom, library: libraryWith(custom) }
   }
 
-  addPart(part: PartFile): void {
-    this.set(this.partsWith(part))
+  addPart(...parts: PartFile[]): void {
+    this.set(this.partsWith(...parts))
     // A part already on the robot has just changed shape.
-    if (Object.values(this.state.robot.parts).some((p) => p.part === part.id)) this.load(false)
+    if (Object.values(this.state.robot.parts).some((p) => parts.some((q) => q.id === p.part))) this.load(false)
   }
 
   /** Swaps one part for another with the same connections. */

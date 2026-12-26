@@ -6,14 +6,14 @@ import type { Material } from '../../core/format.ts'
 import { DENSITY } from '../../core/materials.ts'
 import type { Imported } from '../import/import.ts'
 import { weightText } from '../import/text.ts'
-import { MATERIALS } from '../looks.ts'
+import { MATERIALS, idFrom } from '../looks.ts'
 import { Bench, sameEdge, type Picked } from './bench.ts'
 import { nextId, type Design, type Plane, type Point3, type Step } from './design.ts'
 import { saveDesign, useHistory } from './history.ts'
 import { EditorJob } from './job.ts'
 import { Sketching } from './Sketching.tsx'
 import { StepFields } from './StepFields.tsx'
-import { Using } from './Using.tsx'
+import { Using, type Used } from './Using.tsx'
 import { detailOf, faceText, titleOf } from './words.ts'
 import type { Shown } from './worker.ts'
 
@@ -36,6 +36,7 @@ export function Workshop({ bench, first, space, onSpace, onClose }: Props) {
   const [choosingPlane, setChoosingPlane] = useState(false)
   const [kept, setKept] = useState(true)
   const job = useRef<EditorJob | null>(null)
+  const used = useRef<Used | null>(null)
   const [view, setView] = useState<Bench | null>(null)
 
   useEffect(() => {
@@ -188,7 +189,10 @@ export function Workshop({ bench, first, space, onSpace, onClose }: Props) {
     setWorking(false)
   }
 
-  if (made) return <Using bench={bench} design={design} part={made} job={job.current!} onBack={() => setMade(null)} />
+  if (made) {
+    used.current ??= { id: idFrom(design.name, bench.get().library), placed: { current: null } }
+    return <Using bench={bench} design={design} part={made} job={job.current!} used={used.current} onBack={() => setMade(null)} />
+  }
   if (drawing) {
     const where = 'face' in drawing.on ? `On the ${faceText(design, drawing.on.face)}` : PLANES.find(([p]) => 'plane' in drawing.on && p === drawing.on.plane)![1]
     const ready = shown?.sketch
