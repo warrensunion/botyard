@@ -135,7 +135,7 @@ describe('a damaged file is mended, and says how', () => {
     expect(notes.join()).toContain('Filled one small gap')
     expect(massOfMesh(solids[0]!).volume / (Math.PI * 100 * 200)).toBeCloseTo(1, 4)
   })
-  it.each([['round', () => post([0, 0, 0], 2, 100)], ['square', () => cube([0, 0, 0], [4, 4, 100])]] as const)('a thin %s rod with both its ends gone', async (_, make) => {
+  it.each([['round', () => post([0, 0, 0], 2, 100)], ['square', () => cube([0, 0, 0], [4, 4, 100])], ['bevelled', () => k.fuse(k.fuse(post([0, 0, 1], 3, 98), k.makeCone(2, 3, 1)), k.translate(k.makeCone(3, 2, 1), 0, 0, 99))]] as const)('a thin %s rod with both its ends gone', async (_, make) => {
     const whole = trianglesOf(meshOf(k, make(), 2e-6, 0.03))
     const { solids } = await openFile('rod.stl', textStl(whole.filter((t) => new Set(t.map((v) => v[2])).size > 1)))
     // An STL comes in as plain numbers, here millimetres.
@@ -220,6 +220,12 @@ describe('a file that can’t be used says why, in plain words', () => {
     const wall = (t: Vec3[]) => t.every((v) => Math.abs(Math.hypot(v[0] - 20, v[1] - 15) - 8) < 0.01) && new Set(t.map((v) => v[2])).size > 1
     expect(plate.some(wall)).toBe(true)
     expect(await refused('a.stl', textStl(plate.filter((t) => !wall(t))))).toContain('lost its wall')
+  })
+  it('even when the hole is wide for the rod it goes through', async () => {
+    const rod = trianglesOf(meshOf(k, k.cut(post([0, 0, 0], 5, 40), k.transform(k.makeCylinder(4, 40), [0, 0, 1, -20, 1, 0, 0, 0, 0, 1, 0, 20])), 1e-5, 0.1))
+    const wall = (t: Vec3[]) => t.every((v) => Math.abs(Math.hypot(v[1], v[2] - 20) - 4) < 0.01) && Math.max(...t.map((v) => v[0])) - Math.min(...t.map((v) => v[0])) > 1
+    expect(rod.some(wall)).toBe(true)
+    expect(await refused('a.stl', textStl(rod.filter((t) => !wall(t))))).toContain('lost its wall')
   })
   it('even when the hole runs through at a slant', async () => {
     // A plate 5 thick, with a hole that leans over by 36 degrees.

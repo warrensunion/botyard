@@ -195,7 +195,7 @@ function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: numbe
     }, [0, 0, 0])
     if (size(facing) > whole * BIGGEST_GAP) throw new Problem('A whole side of this shape is missing, so it isn’t a solid. Close it in your CAD program, then export it again')
     const middle = [0, 1, 2].map((i) => (ring.reduce((m, p) => Math.min(m, p[i]!), Infinity) + ring.reduce((m, p) => Math.max(m, p[i]!), -Infinity)) / 2) as Point
-    // The surface beside the end of a rod faces away from the end's middle. Beside the mouth of a hole it doesn't.
+    // The surface beside the end of a rod faces away from the end's middle, fully or at a bevel. Beside the mouth of a hole it hardly does.
     let away = 0
     loop.forEach((p, i) => {
       const q = loop[(i + 1) % loop.length]!
@@ -203,7 +203,7 @@ function closeGaps(triangles: Triangle[], at: (i: number) => Point, count: numbe
       const out = minus([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], middle)
       away += dot(besideOf(p, q)!, out) / (size(out) || 1) / loop.length
     })
-    gaps.push({ loop, facing, middle, mouth: ring.length > 3 && away < 0.3 })
+    gaps.push({ loop, facing, middle, mouth: ring.length > 3 && away < 0.6 })
   }
   const mouths = gaps.filter((g) => g.mouth)
   if (mouths.some((a, i) => mouths.slice(i + 1).some((b) => endsOfOneHole(a, b, at)))) throw new Problem('A hole through this part has lost its wall, so there is no telling what is solid. Mend it in your CAD program, then export it again')
