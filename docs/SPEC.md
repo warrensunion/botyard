@@ -77,7 +77,8 @@ no positions, because they follow from the mounts.
 
 ### Task: `tasks/<id>.json`
 
-The world, the start, how much each seed moves things, and the goals. **The AI can read a task but never change one.**
+The world, the start, how much each seed moves things, and the goals. `sources` says where the sizes of real things come from. **The AI
+can read a task but never change one.**
 
 An object with no `mass` is fixed in place. One made of a mesh gives its own `inertia` about its origin, which must be its centre of mass. A shape with `collide: false` is a mark, such as black tape: light sensors see its colour,
 and nothing touches it.
@@ -135,7 +136,9 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
 
 - **More room.** `onSpace(true)` asks for the whole left side of the page, and `space` is where to draw. The bench waits behind it.
 - **Picking things on the bench.** `arrange` lets a person choose and drag what's in the world. Give it null when the panel is left.
-- **The world.** `setTask` changes the objects around the robot and puts everything back at the start. It's the person's to change, never the AI's.
+- **The world.** `setTask` changes the objects around the robot and puts everything back at the start. It's the person's to change, never the AI's. `settle` in
+  `src/app/world/rest.ts` first stands everything loose on whatever is under it, so nothing starts inside anything else.
+- **Changes last until the page is reloaded.** Each example is kept as it was left while another is open.
 
 ## CAD
 
@@ -151,7 +154,7 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
   stopped after, because these files are untrusted and the kernel never gives memory back.
 - Throw `Problem` for anything the person can act on, in words they'd use. Any other error is ours, and they get a general message.
 - `src/cad/import/mount.ts` puts a part on a robot. The faces someone clicks become ports, of the same kind as what they meet. A new part
-  can take the place of one of the person's own, never of a shipped one. `putPair` puts its mirror image on the other jaw.
+  can take the place of one whose `category` is `custom`, such as a finger, and never of the rest of the kit. `putPair` puts its mirror image on the other jaw.
 - **Designs** (`src/cad/editor/design.ts`) are a list of steps, saved as `roborig.design/1`. They're in millimetres and degrees, because
   people read and type them. Each step can use the faces and edges of the ones before it, by name. `build` runs them in a worker and
   only repeats what changed.

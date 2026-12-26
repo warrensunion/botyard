@@ -50,30 +50,39 @@ export const Rule = z.discriminatedUnion('type', [
 export type Rule = z.infer<typeof Rule>
 
 export const Sketch = z.strictObject({
-  points: z.record(Id, Point),
-  curves: z.array(Curve).max(500),
-  rules: z.array(Rule).max(1000),
+  // Far more than anyone draws by hand, and few enough that the page keeps up.
+  points: z.record(Id, Point).refine((p) => Object.keys(p).length <= 400, 'too many points'),
+  curves: z.array(Curve).max(300),
+  rules: z.array(Rule).max(300),
 }).superRefine((s, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: 'custom', message })
   const points = new Set([ORIGIN, ...Object.keys(s.points)])
-  const curves = new Set<string>([...AXES, ...s.curves.map((c) => c.id)])
+  /** Whether each curve is straight. */
+  const curves = new Map<string, boolean>([...AXES.map((id) => [id, true] as const), ...s.curves.map((c) => [c.id, c.type === 'line'] as const)])
   const ids = [ORIGIN, ...AXES, ...Object.keys(s.points), ...s.curves.map((c) => c.id), ...s.rules.map((r) => r.id)]
   if (new Set(ids).size !== ids.length) fail('two things in this sketch have the same name')
   const point = (id: string) => points.has(id) || fail(`there is no point called "${id}"`)
   const curve = (id: string) => curves.has(id) || fail(`there is no line called "${id}"`)
+  const straight = (id: string) => curve(id) && (curves.get(id) || fail(`"${id}" isn't a straight line`))
+  const round = (id: string) => curve(id) && (!curves.get(id) || fail(`"${id}" isn't round`))
   for (const c of s.curves) for (const id of c.type === 'line' ? [c.a, c.b] : c.type === 'arc' ? [c.c, c.a, c.b] : [c.c]) point(id)
   for (const r of s.rules) switch (r.type) {
     case 'level': case 'upright': case 'distance': case 'middle': case 'mirror':
       point(r.a)
       point(r.b)
       if (r.type === 'middle') point(r.point)
-      if (r.type === 'mirror') curve(r.line)
+      if (r.type === 'mirror') straight(r.line)
       break
-    case 'angle': case 'parallel': case 'square': case 'equal': case 'touch':
+    case 'angle': case 'parallel': case 'square':
+      straight(r.a)
+      straight(r.b)
+      break
+    case 'equal': case 'touch':
       curve(r.a)
       curve(r.b)
+      if (r.type === 'equal' ? curves.get(r.a) !== curves.get(r.b) : curves.get(r.a) && curves.get(r.b)) fail(`"${r.a}" and "${r.b}" can't be ${r.type === 'equal' ? 'the same size' : 'touching'}`)
       break
-    case 'diameter': curve(r.curve); break
+    case 'diameter': round(r.curve); break
     case 'on':
       point(r.point)
       curve(r.curve)

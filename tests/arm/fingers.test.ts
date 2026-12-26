@@ -56,7 +56,14 @@ describe('fingers made in the Shapes tab', () => {
     sim.dispose()
   })
 
-  it('drop that one without the notch, though they squeeze it harder', async () => {
+  it('need twice the squeeze to hold it without the notch', async () => {
+    const [notched, plain] = [await lift({}), await lift({ fingers: await fingersFrom(flat) })]
+    for (const sim of [notched, plain]) expect(sim.goalReport.outcome, sim.goalReport.reason).toBe('passed')
+    expect(squeeze(plain, 'left.body') / squeeze(notched, 'left.body')).toBeGreaterThan(2)
+    for (const sim of [notched, plain]) sim.dispose()
+  })
+
+  it('drop a slippery one without the notch, though they squeeze it harder', async () => {
     const sim = await lift({ fingers: await fingersFrom(flat), object: slippery })
     expect(sim.goalReport.outcome).not.toBe('passed')
     // The flat faces meet the can sooner, so the same sketch squeezes until the motor stalls. That still isn't enough:

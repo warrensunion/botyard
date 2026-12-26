@@ -9,23 +9,24 @@ import { weightText } from '../import/text.ts'
 import { MATERIALS, idFrom } from '../looks.ts'
 import { Bench, sameEdge, type Picked } from './bench.ts'
 import { nextId, type Design, type Plane, type Point3, type Step } from './design.ts'
-import { saveDesign, useHistory } from './history.ts'
+import { useHistory } from './history.ts'
 import { EditorJob } from './job.ts'
+import { saveDesign } from './saved.ts'
 import { Sketching } from './Sketching.tsx'
 import { StepFields } from './StepFields.tsx'
 import { Using, type Used } from './Using.tsx'
 import { detailOf, faceText, titleOf } from './words.ts'
 import type { Shown } from './worker.ts'
 
-interface Props { bench: BenchApi; first: Design; space: HTMLElement | null; onSpace: (wanted: boolean) => void; onClose: () => void }
+interface Props { bench: BenchApi; first: Design; uses: Map<string, Used>; space: HTMLElement | null; onSpace: (wanted: boolean) => void; onClose: () => void }
 
 type Face = Extract<Picked, { kind: 'face' }>
 interface Picks { face: Face | null; edges: [string, string][] }
 const NONE: Picks = { face: null, edges: [] }
 const PLANES: [Extract<Plane, { plane: string }>['plane'], string][] = [['floor', 'Flat on the bench'], ['front', 'Standing, facing you'], ['side', 'Standing, side on']]
 
-export function Workshop({ bench, first, space, onSpace, onClose }: Props) {
-  const { design, change, undo, redo } = useHistory(first)
+export function Workshop({ bench, first, uses, space, onSpace, onClose }: Props) {
+  const { design, change: tryChange, undo, redo } = useHistory(first)
   const [chosen, setChosen] = useState<string | null>(null)
   const [sketching, setSketching] = useState<string | null>(null)
   const [picks, setPicks] = useState<Picks>(NONE)
@@ -36,7 +37,6 @@ export function Workshop({ bench, first, space, onSpace, onClose }: Props) {
   const [choosingPlane, setChoosingPlane] = useState(false)
   const [kept, setKept] = useState(true)
   const job = useRef<EditorJob | null>(null)
-  const used = useRef<Used | null>(null)
   const [view, setView] = useState<Bench | null>(null)
 
   useEffect(() => {
@@ -85,6 +85,9 @@ export function Workshop({ bench, first, space, onSpace, onClose }: Props) {
   const at = step && 'at' in step && 'turn' in step ? step.at.join() : null
   useEffect(() => view?.holdAt(at ? (at.split(',').map(Number) as Point3) : null), [view, at, solid])
 
+  const change = (next: Design, merge?: string) => {
+    if (!tryChange(next, merge)) setProblem('That’s more than a design can hold, so it stays as it was')
+  }
   const setStep = (next: Step, merge?: string) => change({ ...design, steps: design.steps.map((s) => (s.id === next.id ? next : s)) }, merge)
   const add = (...steps: Step[]) => {
     change({ ...design, steps: [...design.steps, ...steps] })
@@ -190,14 +193,16 @@ export function Workshop({ bench, first, space, onSpace, onClose }: Props) {
   }
 
   if (made) {
-    used.current ??= { id: idFrom(design.name, bench.get().library), placed: { current: null } }
-    return <Using bench={bench} design={design} part={made} job={job.current!} used={used.current} onBack={() => setMade(null)} />
+    const used = uses.get(design.id) ?? { id: idFrom(design.name, bench.get().library), placed: { current: null } }
+    uses.set(design.id, used)
+    return <Using bench={bench} design={design} part={made} job={job.current!} used={used} onBack={() => setMade(null)} />
   }
   if (drawing) {
     const where = 'face' in drawing.on ? `On the ${faceText(design, drawing.on.face)}` : PLANES.find(([p]) => 'plane' in drawing.on && p === drawing.on.plane)![1]
     const ready = shown?.sketch
     return (
       <div className="workshop">
+        {problem && <p className="import-error" role="alert">{problem}.</p>}
         {ready && <Sketching key={drawing.id} title={where} sketch={drawing.sketch} behind={ready.behind} space={space} onChange={(sketch, merge) => setStep({ ...drawing, sketch }, merge)} onDone={doneDrawing} />}
         {shown && !ready && <><p className="import-error" role="alert">{shown.problems[drawing.id] ?? 'This sketch has nowhere to be drawn'}.</p><button type="button" onClick={() => setSketching(null)}>Go back</button></>}
       </div>

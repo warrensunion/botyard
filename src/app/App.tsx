@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Boundary } from './Boundary.tsx'
 import { Editor } from './Editor.tsx'
 import { EXAMPLES } from './examples.ts'
 import { PANELS } from './panels.ts'
@@ -6,6 +7,8 @@ import { PartCard } from './PartCard.tsx'
 import { Scope } from './Scope.tsx'
 import { Session, type State } from './session.ts'
 import { Stage } from './Stage.tsx'
+import { Sure } from './Sure.tsx'
+import { standIns } from './world/things.ts'
 
 const RATES = [0.1, 0.25, 1]
 const TABS = PANELS.map((p) => ({ ...p, Body: lazy(p.load) }))
@@ -62,6 +65,7 @@ function Workbench({ session }: { session: Session }) {
                 <button key={e.id} type="button" aria-current={e.id === state.example.id ? 'page' : undefined} onClick={() => (setPicked(null), session.choose(e.id))}>{e.name}</button>
               ))}
             </nav>
+            {session.changed && <Sure className="over" label="Start over" ask="Lose your changes?" about={`Put ${state.example.name} back how it came`} onSure={() => (setPicked(null), session.startOver())} />}
           </div>
           <Goals state={state} />
           {picked && state.robot.parts[picked] && <PartCard robot={state.robot} library={state.library} instance={picked} onSwap={(part) => session.swap(picked, part)} onClose={() => setPicked(null)} />}
@@ -78,7 +82,7 @@ function Workbench({ session }: { session: Session }) {
         )}
         {TABS.map(({ id, title, Body }) => opened.includes(id) && (
           <section key={id} className="panel" aria-label={title} hidden={id !== tab}>
-            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} open={id === tab} space={id === tab ? space : null} onSpace={wants[id]!} /></Suspense>
+            <Boundary onBroken={() => wants[id]!(false)}><Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} open={id === tab} space={id === tab ? space : null} onSpace={wants[id]!} /></Suspense></Boundary>
           </section>
         ))}
         <section className="firmware" aria-label="Firmware" hidden={tab !== 'firmware'}>
@@ -104,10 +108,12 @@ const NONE: never[] = []
 
 function Goals({ state }: { state: State }) {
   const { goal, task } = state
+  const swapped = standIns(state.example.task, task).map(([was, is]) => `the ${is.replaceAll('-', ' ')} instead of the ${was.replaceAll('-', ' ')}`)
   const verdict = goal?.outcome === 'passed' ? 'Done' : goal?.outcome === 'failed' ? 'Failed' : null
   return (
     <section className="card goals" aria-label="Task">
       <h2>{task.ask}</h2>
+      {swapped.length > 0 && <p className="stand-in">With {new Intl.ListFormat('en').format(swapped)}.</p>}
       <ul>
         {goal ? goal.goals.map((g, i) => <li key={i} className={g.met ? 'met' : ''}><span>{g.detail}</span></li>)
           // Holds the space while the robot loads, so the card doesn't jump.

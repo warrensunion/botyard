@@ -1,7 +1,7 @@
 // Drawing by hand: where the pointer means to go, what each tool adds, and which rules fit what is picked.
 import { AXES, ORIGIN, nextId, type Curve, type Point, type Rule, type Sketch } from './design.ts'
 import { arcOf, distanceTo, pointIn } from './outline.ts'
-import { isAxis, isLine } from './rules.ts'
+import { isAxis, isLine, pointsOf, usedBy } from './rules.ts'
 
 /** A place the pointer has settled on. */
 export interface Spot {
@@ -123,18 +123,6 @@ export function drawArc(s: Sketch, from: Spot, to: Spot, through: Point, guide =
   // Arcs go anticlockwise, so one that bulges to the right of its ends starts at the first.
   pen.curve({ type: 'arc', c: middle, a: turn < 0 ? a : b, b: turn < 0 ? b : a, guide })
   return pen.s
-}
-
-const pointsOf = (c: Curve) => (c.type === 'line' ? [c.a, c.b] : c.type === 'arc' ? [c.c, c.a, c.b] : [c.c])
-const usedBy = (r: Rule): string[] => {
-  switch (r.type) {
-    case 'diameter': return [r.curve]
-    case 'on': return [r.point, r.curve]
-    case 'middle': return [r.point, r.a, r.b]
-    case 'mirror': return [r.a, r.b, r.line]
-    case 'pin': return [r.point]
-    default: return [r.a, r.b]
-  }
 }
 
 /** Takes things out, with whatever can't exist without them, and any point left with nothing on it. */

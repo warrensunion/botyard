@@ -11,7 +11,7 @@ const AXES = ['x', 'y', 'z'] as const
 export function StepFields({ design, step, onChange, onSketch }: Props) {
   /** Changes to one number count as one thing to undo. */
   const set = (key: string, change: object) => onChange({ ...step, ...change } as Step, `${step.id} ${key}`)
-  const size = (label: string, key: string, value: number, more: { min?: number; max?: number; step?: number; unit?: string } = {}) => (
+  const size = (label: string, key: string, value: number, more: { min?: number; max?: number; step?: number; unit?: string; whole?: boolean } = {}) => (
     <NumberField key={key} label={label} value={value} min={0.01} {...more} onChange={(v) => set(key, { [key]: v })} />
   )
   const sketch = 'sketch' in step && typeof step.sketch === 'string' ? design.steps.find((s) => s.id === step.sketch) : undefined
@@ -22,7 +22,7 @@ export function StepFields({ design, step, onChange, onSketch }: Props) {
       {step.type === 'cone' && [size('Bottom', 'bottom', step.bottom), size('Top', 'top', step.top, { min: 0 }), size('Height', 'height', step.height)]}
       {step.type === 'ball' && size('Diameter', 'diameter', step.diameter)}
       {step.type === 'gear' && <>
-        {size('Teeth', 'teeth', step.teeth, { min: 6, max: 200, unit: '' })}
+        {size('Teeth', 'teeth', step.teeth, { min: 6, max: 200, unit: '', whole: true })}
         {size('Tooth size', 'module', step.module, { min: 0.2, max: 20, step: 0.1 })}
         {size('Width', 'width', step.width)}
         {size('Bore', 'bore', step.bore, { min: 0 })}

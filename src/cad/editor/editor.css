@@ -17,7 +17,7 @@
 .starts span { color: var(--soft); font-weight: 400; font-size: 13px; line-height: 1.35; }
 .saved { display: flex; align-items: center; gap: 4px; }
 .my-parts .saved .plain { width: 32px; min-height: 32px; justify-content: center; }
-.my-parts .saved .sure { width: auto; background: var(--fault); border-color: var(--fault); color: #fff; }
+.my-parts .saved .sure { width: auto; }
 .file-link { justify-self: start; color: var(--mat); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .file-link input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .file-link:focus-within { outline: 2px solid var(--motor); outline-offset: 2px; }

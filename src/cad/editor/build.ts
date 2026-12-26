@@ -162,6 +162,15 @@ export class Builder {
     return bore ? k.cut(solid, k.makeCylinder(bore / 2, width)) : solid
   }
 
+  /** Several solids as one, to add or cut with together. */
+  private together(bodies: Body[]): Body {
+    const { k } = this
+    return bodies.reduce((a, b) => {
+      const evo = k.fuseWithHistory(a.solid, b.solid, [a, b].flatMap((x) => k.subShapeHashes(x.solid, 'face', HASHES)), HASHES)
+      return { solid: evo.result, names: this.carried(evo, [a, b]) }
+    })
+  }
+
   /** Adds, cuts or keeps what they share, then joins faces that ended up level with each other. */
   private join(before: Body | null, tool: Body, how: How): Body {
     const { k } = this
@@ -255,7 +264,7 @@ export class Builder {
       const solid = k.getVolume(evo.result) < 0 ? k.reverseShape(evo.result) : evo.result
       return { solid, names: names.map((n) => [n]) }
     })
-    return bodies.reduce<Body | null>((all, b) => this.join(all, b, all === null && !before ? 'add' : step.how), before)!
+    return this.join(before, this.together(bodies), before ? step.how : 'add')
   }
 
   private wire(s: SketchStep['sketch'], loop: Loop, f: Frame): ShapeHandle {
@@ -294,12 +303,12 @@ export class Builder {
     const frame = this.plane({ face: step.on }, before)
     const deep = step.depth ?? -this.reach(before!, frame)[0]
     const into: Point3 = [-frame.z[0], -frame.z[1], -frame.z[2]]
-    return step.at.reduce<Body>((body, at, i) => {
+    const tools = step.at.map((at, i): Body => {
       const n = step.at.length > 1 ? `-${i + 1}` : ''
       const evo = k.extrude(k.makeFace(k.makeWire([k.makeCircleEdge(xyz(onto(frame, at)), xyz(into), step.diameter / 2)])), ...along([0, 0, 0], into, deep))
-      const tool = { solid: evo, names: k.getSubShapes(evo, 'face').map((f) => [`${step.id}.${k.surfaceType(f) === 'plane' ? 'floor' : 'wall'}${n}`]) }
-      return this.join(body, tool, 'cut')
-    }, before!)
+      return { solid: evo, names: k.getSubShapes(evo, 'face').map((f) => [`${step.id}.${k.surfaceType(f) === 'plane' ? 'floor' : 'wall'}${n}`]) }
+    })
+    return this.join(before, this.together(tools), 'cut')
   }
 
   private round(step: Extract<Step, { type: 'round' }>, before: Body | null): Body {

@@ -7,6 +7,8 @@ interface Props {
   min?: number
   max?: number
   step?: number
+  /** Only whole numbers will do. */
+  whole?: boolean
   /** Shown greyed until someone types, for a number that is only measured. */
   measured?: boolean
   focus?: boolean
@@ -14,11 +16,12 @@ interface Props {
 }
 
 /** A number that takes effect as it's typed, and quietly keeps the last good one while it's half typed. */
-export function NumberField({ label, value, unit = 'mm', min = -5000, max = 5000, step = 1, measured, focus, onChange }: Props) {
+export function NumberField({ label, value, unit = 'mm', min = -5000, max = 5000, step = 1, whole = false, measured, focus, onChange }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   useEffect(() => setDraft(null), [value])
   const typed = draft === null ? value : Number(draft.replace(',', '.'))
-  const bad = draft !== null && (draft.trim() === '' || !Number.isFinite(typed) || typed < min || typed > max)
+  const fits = (v: number) => (whole ? Number.isInteger(v) : Number.isFinite(v)) && v >= min && v <= max
+  const bad = draft !== null && (draft.trim() === '' || !fits(typed))
   const nudge = (by: number) => onChange(Math.min(max, Math.max(min, +(value + by).toFixed(6))))
   return (
     <label className="number" data-measured={measured || undefined}>
@@ -29,7 +32,7 @@ export function NumberField({ label, value, unit = 'mm', min = -5000, max = 5000
         onChange={(e) => {
           setDraft(e.target.value)
           const v = Number(e.target.value.replace(',', '.'))
-          if (!measured && e.target.value.trim() !== '' && Number.isFinite(v) && v >= min && v <= max && !/[.,]$/.test(e.target.value)) onChange(v)
+          if (!measured && e.target.value.trim() !== '' && fits(v) && !/[.,]$/.test(e.target.value)) onChange(v)
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {

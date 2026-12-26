@@ -1,10 +1,14 @@
 // Putting your own things in the world, and using one in place of what the task came with.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { boundsOf, fromPart, plain, put, remove, rename, resize, stand, swap, tip, weigh, type Thing } from '../../src/app/world/things.ts'
+import { settle } from '../../src/app/world/rest.ts'
+import { boundsOf, change, fromPart, loosen, plain, put, remake, remove, rename, resize, stand, standIns, swap, tip, turn, weigh, type Thing } from '../../src/app/world/things.ts'
 import { makePart } from '../../src/cad/make-part.ts'
-import { TaskFile } from '../../src/core/format.ts'
+import { RobotFile, TaskFile } from '../../src/core/format.ts'
 import { DENSITY } from '../../src/core/materials.ts'
+import { LIBRARY } from '../../src/parts/library.ts'
+import { Simulation } from '../../src/sim/simulation.ts'
+import { program, readJson } from '../bench.ts'
 
 const read = (name: string) => TaskFile.parse(JSON.parse(readFileSync(`tasks/${name}.json`, 'utf8')))
 const wood = read('wood-in-bin')
@@ -39,6 +43,17 @@ describe('a new thing', () => {
     // Fixing it down forgets the weight, and letting it go again gives it back its own.
     expect(weigh(box, null).mass).toBeUndefined()
   })
+
+  it('weighs what it should when it’s let go, even if it grew or changed while it was fixed', () => {
+    const ball = plain('ball', wood)
+    const fixed = weigh(ball, null)
+    expect(loosen(fixed, ball).mass).toBeCloseTo(ball.mass!, 12)
+    expect(loosen(resize(fixed, [0.06, 0.06, 0.06]), ball).mass).toBeCloseTo(8 * ball.mass!, 9)
+    expect(loosen(remake(fixed, 'steel'), ball).mass).toBeCloseTo((ball.mass! * DENSITY.steel.value) / DENSITY.rubber.value, 9)
+    // A hollow one stays hollow. One nobody weighed is solid.
+    expect(loosen(fixed, weigh(ball, 0.004)).mass).toBeCloseTo(0.004, 9)
+    expect(loosen(resize(fixed, [0.06, 0.06, 0.06])).mass).toBeCloseTo(8 * ball.mass!, 9)
+  })
 })
 
 describe('a part used as a thing', () => {
@@ -63,6 +78,11 @@ describe('a part used as a thing', () => {
     expect(own.inertia![2]).toBeCloseTo((own.mass! * (w * w + d * d)) / 12, 12)
     // Half the weight is half as hard to turn.
     expect(weigh(own, own.mass! / 2).inertia![2]).toBeCloseTo(own.inertia![2]! / 2, 12)
+  })
+
+  it('can be let go again after it was fixed in place', () => {
+    const own = fromPart(part, wood)!
+    expect(loosen(turn(weigh(own, null), 15), own)).toMatchObject({ mass: own.mass, inertia: own.inertia })
   })
 
   it('stands on whichever side it is tipped onto', () => {
@@ -111,4 +131,71 @@ describe('the task', () => {
     const tall = stand(resize(plain('cylinder', wood), [0.03, 0.03, 0.09]))
     expect(tall.pos[2]).toBeCloseTo(0.045, 9)
   })
+})
+
+describe('what a thing rests on', () => {
+  const at = (o: Thing, x: number, y: number): Thing => ({ ...o, pos: [x, y, o.pos[2]] })
+  const add = (t: TaskFile, o: Thing) => ({ ...t, objects: [...t.objects, o] })
+  const bottom = (t: TaskFile, id: string) => boundsOf(t.objects.find((o) => o.id === id)!)[0][2]
+  const empty = { ...wall, objects: [] }
+
+  it('leaves every task as it came', () => {
+    for (const name of ['wood-in-bin', 'stop-before-wall', 'lift-can']) {
+      const t = read(name)
+      expect(settle(t)).toBe(t)
+    }
+  })
+
+  it('is the slope, for a ball put on a ramp', () => {
+    // The ramp climbs 30 mm in 200, so a ball of radius r touching it has its middle r / cos above the slope.
+    const ramp = at(plain('ramp', empty), 1, 0)
+    const ball = at(plain('ball', empty), 1.03, 0.02)
+    const t = settle(add(add(empty, ramp), ball), 'ball')
+    const slope = Math.atan(0.03 / 0.2)
+    const height = 0.13 * (0.03 / 0.2) + 0.015 / Math.cos(slope)
+    expect(t.objects[1]!.pos[2]).toBeCloseTo(height, 5)
+    expect(t.objects[1]!.pos[2]).toBeGreaterThanOrEqual(height)
+    // Beside it, however close, is the floor.
+    expect(bottom(settle(change(t, 'ball', at(ball, 1.03, 0.0955)), 'ball'), 'ball')).toBeCloseTo(0, 9)
+  })
+
+  it('lets that ball roll down, as fast as a solid ball should', async () => {
+    const ramp = at(plain('ramp', empty), 1, 0)
+    const task = settle(add(add(read('lift-can'), ramp), at(plain('ball', empty), 1.07, 0)), 'ball')
+    const sim = await Simulation.create({ robot: RobotFile.parse(readJson('examples/pick-up-can/robot.json')), task: valid(task), library: LIBRARY, programs: { uno: program('examples/pick-up-can/pick-up-can.hex') }, seed: 0 })
+    sim.run(0.05)
+    expect(sim.physics.touching('ball')).toEqual(['ramp'])
+    const [t0, v0] = [sim.physics.time, sim.physics.speed('ball')]
+    sim.run(0.25)
+    // Rolling without slipping, 2/7 of the pull goes into the spin: g sin(slope) x 5/7.
+    const down = 9.81 * Math.sin(Math.atan(0.03 / 0.2)) * (5 / 7)
+    expect((sim.physics.speed('ball') - v0) / (sim.physics.time - t0) / down).toBeCloseTo(1, 1)
+    sim.run(1)
+    expect(sim.physics.touching('ball')).toEqual(['floor'])
+    sim.dispose()
+  })
+
+  it('is the floor of the bin inside it, and the rim on top of it', () => {
+    const bin = wood.objects.find((o) => o.id === 'bin')!
+    const ball = plain('ball', wood)
+    const inside = settle(add(wood, at(ball, bin.pos[0], bin.pos[1])), 'ball')
+    const rim = boundsOf(bin)[1]
+    expect(bottom(inside, 'ball')).toBeGreaterThan(0)
+    expect(bottom(inside, 'ball')).toBeLessThan(0.01)
+    expect(bottom(settle(add(wood, at(ball, rim[0] - 0.001, bin.pos[1])), 'ball'), 'ball')).toBeGreaterThan(rim[2] - 0.001)
+  })
+
+  it('drops when that’s taken away, and rises when it grows', () => {
+    const [low, high] = [at(plain('box', empty), 1, 0), { ...at(plain('box', empty), 1, 0.01), id: 'top' }]
+    const t = settle(add(add(empty, low), high), 'top')
+    expect(bottom(t, 'top')).toBeCloseTo(0.03, 5)
+    expect(bottom(settle(change(t, 'box', stand(resize(low, [0.03, 0.03, 0.05])))), 'top')).toBeCloseTo(0.05, 5)
+    expect(bottom(settle(remove(t, 'box')), 'top')).toBeCloseTo(0, 9)
+  })
+})
+
+it('says what stands in for what', () => {
+  const t = put(wood, plain('ball', wood))
+  expect(standIns(wood, t)).toEqual([])
+  expect(standIns(wood, swap(t, 'block', 'ball'))).toEqual([['block', 'ball']])
 })

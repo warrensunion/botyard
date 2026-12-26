@@ -9,7 +9,7 @@ import { BASE_COLOR, HOLD_COLOR, samePick, type Picked, type Preview } from './p
 
 interface Choice { to: string; holds: string; base: Picked | null; face: Picked | null }
 /** What's on the robot now: the part, and its mirror image if that went on too. */
-interface On { placed: Placed[]; way: Way; through: string[] }
+interface On { robot: string; placed: Placed[]; way: Way; through: string[] }
 /** Kept by a caller that takes this panel away and brings it back, so the part can still be taken off. */
 export interface Memory { choice: Pick<Choice, 'to' | 'holds'>; on: On }
 
@@ -33,7 +33,7 @@ export function Placing({ bench, part, twin, features, preview, memory, onDone }
   const [problem, setProblem] = useState<string | null>(null)
 
   // Another example on the bench is a robot that never had this part.
-  const on = placed && robot.parts[placed.placed[0]!.instance]?.part === part.id ? placed : null
+  const on = placed?.robot === robot.name && robot.parts[placed.placed[0]!.instance]?.part === part.id ? placed : null
   const bare = on ? on.placed.reduceRight(takeOff, robot) : robot
   const holdable = movable(bare, library)
   /** The same choice, without anything this robot doesn't have. */
@@ -55,7 +55,7 @@ export function Placing({ bench, part, twin, features, preview, memory, onDone }
       const w = way ?? bestWay(bare, library, part, base, held)
       const one = putOn(bare, library, part, base, held, w)
       const pair = both && twin && !held && otherJaw(bare, library, c.to) ? putPair(bare, library, [part, twin], base, w) : null
-      const next: On = { placed: pair?.placed ?? [one.placed], way: w, through: clashes(one.robot, new Map([...library, [one.part.id, one.part]]), one.placed.instance, c.holds || null) }
+      const next: On = { robot: robot.name, placed: pair?.placed ?? [one.placed], way: w, through: clashes(one.robot, new Map([...library, [one.part.id, one.part]]), one.placed.instance, c.holds || null) }
       if (memory) memory.current = { choice: { to: c.to, holds: c.holds }, on: next }
       setPlaced(next)
       bench.setRobot(pair?.robot ?? one.robot, ...(pair?.parts ?? [one.part]))

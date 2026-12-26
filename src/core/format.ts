@@ -211,6 +211,8 @@ export const TaskFile = z.strictObject({
   id: Id,
   title: z.string(),
   ask: z.string(),
+  /** Where the sizes and weights of real things in it come from. */
+  sources: z.record(z.string(), Source).optional(),
   objects: z.array(z.strictObject({
     id: Id,
     shape: Shape,

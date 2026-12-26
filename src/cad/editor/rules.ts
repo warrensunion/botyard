@@ -1,6 +1,6 @@
 // Measures a sketch against its own rules, without the solver. It says which rules hold and what can still move, and
 // it's how the solver's answers are checked before anyone sees them.
-import { AXES, ORIGIN, type Point, type Rule, type Sketch } from './design.ts'
+import { AXES, ORIGIN, type Curve, type Point, type Rule, type Sketch } from './design.ts'
 import { pointIn } from './outline.ts'
 
 /** Furthest a rule may be out, in millimetres, before it counts as broken. */
@@ -13,6 +13,19 @@ const size = (a: Point) => Math.hypot(a[0], a[1])
 
 type Straight = { a: Point; b: Point; ends: string[] }
 type Round = { middle: Point; r: number; ends: string[]; c: string }
+
+export const pointsOf = (c: Curve) => (c.type === 'line' ? [c.a, c.b] : c.type === 'arc' ? [c.c, c.a, c.b] : [c.c])
+/** Every point and curve a rule names. */
+export const usedBy = (r: Rule): string[] => {
+  switch (r.type) {
+    case 'diameter': return [r.curve]
+    case 'on': return [r.point, r.curve]
+    case 'middle': return [r.point, r.a, r.b]
+    case 'mirror': return [r.a, r.b, r.line]
+    case 'pin': return [r.point]
+    default: return [r.a, r.b]
+  }
+}
 
 export const isAxis = (id: string) => (AXES as readonly string[]).includes(id)
 export const isLine = (s: Sketch, id: string) => isAxis(id) || s.curves.some((c) => c.id === id && c.type === 'line')
@@ -111,34 +124,54 @@ export function movable(s: Sketch): { free: number; points: Set<string>; circles
     ...Object.keys(trial.points).filter((id) => id !== ORIGIN).flatMap((id) => [0, 1].map((axis) => ({ id, circle: false, add: (by: number) => void (trial.points[id]![axis]! += by) }))),
     ...trial.curves.flatMap((c) => (c.type === 'circle' ? [{ id: c.id, circle: true, add: (by: number) => void (c.r += by) }] : [])),
   ]
-  const measure = () => [...trial.rules.flatMap((r) => errors(trial, r)), ...trial.curves.flatMap((c) => (c.type === 'arc' ? arcError(trial, c) : []))]
+  const points = new Map(trial.curves.map((c) => [c.id, pointsOf(c)]))
+  const checks = [
+    ...trial.rules.map((r) => ({ about: usedBy(r).flatMap((id) => [id, ...(points.get(id) ?? [])]), measure: () => errors(trial, r) })),
+    ...trial.curves.flatMap((c) => (c.type === 'arc' ? [{ about: pointsOf(c), measure: () => arcError(trial, c) }] : [])),
+  ].map(({ about, measure }) => ({ about, measure, rows: measure().map((): Row => ({ v: new Float64Array(knobs.length), column: 0, size: 0 })) }))
+  /** Only what depends on a number is measured again when that number is nudged. */
+  const felt = new Map<string, typeof checks>()
+  for (const c of checks) for (const id of new Set(c.about)) felt.set(id, [...(felt.get(id) ?? []), c])
   const step = 1e-5
-  const columns = knobs.map(({ add }) => {
+  knobs.forEach(({ id, add }, k) => {
+    const near = felt.get(id) ?? []
     add(step)
-    const up = measure()
+    const up = near.map((c) => c.measure())
     add(-2 * step)
-    const down = measure()
+    const down = near.map((c) => c.measure())
     add(step)
-    return up.map((v, i) => (v - down[i]!) / (2 * step))
+    near.forEach((c, n) => c.rows.forEach((row, i) => (row.v[k] = (up[n]![i]! - down[n]![i]!) / (2 * step))))
   })
   // Gauss-Jordan elimination, always on the largest number left.
-  const rows = (columns[0] ?? []).map((_, i) => columns.map((c) => c[i]!))
-  const lead = new Map<number, number[]>()
-  for (let left = [...rows]; left.length;) {
-    let best = { row: left[0]!, column: 0, size: 0 }
-    for (const row of left) row.forEach((v, column) => Math.abs(v) > best.size && (best = { row, column, size: Math.abs(v) }))
+  const rows = checks.flatMap((c) => c.rows)
+  rows.forEach(measureRow)
+  const lead = new Map<number, Float64Array>()
+  for (const left = new Set(rows); left.size;) {
+    const best = [...left].reduce((a, b) => (b.size > a.size ? b : a))
     if (best.size < 1e-6) break
-    const { row, column } = best
-    const by = row[column]!
-    row.forEach((v, i) => (row[i] = v / by))
-    for (const other of rows) if (other !== row) subtract(other, row, other[column]!)
-    lead.set(column, row)
-    left = left.filter((r) => r !== row)
+    left.delete(best)
+    const { v, column } = best
+    const by = v[column]!
+    const filled: number[] = []
+    v.forEach((x, i) => x && (filled.push(i), (v[i] = x / by)))
+    for (const other of rows) {
+      const times = other === best ? 0 : other.v[column]!
+      if (!times) continue
+      for (const i of filled) other.v[i]! -= times * v[i]!
+      if (left.has(other)) measureRow(other)
+    }
+    lead.set(column, v)
   }
   const loose = knobs.map((_, i) => i).filter((i) => !lead.has(i))
   const moves = knobs.filter((_, i) => !lead.has(i) || loose.some((l) => Math.abs(lead.get(i)![l]!) > 1e-6))
   return { free: loose.length, points: new Set(moves.filter((k) => !k.circle).map((k) => k.id)), circles: new Set(moves.filter((k) => k.circle).map((k) => k.id)) }
 }
-function subtract(row: number[], by: number[], times: number): void {
-  if (times) for (let i = 0; i < row.length; i++) row[i]! -= times * by[i]!
+
+/** How much one measurement feels each number, and which it feels most. */
+interface Row { v: Float64Array; column: number; size: number }
+function measureRow(row: Row): void {
+  row.size = 0
+  row.v.forEach((x, i) => {
+    if (Math.abs(x) > row.size) [row.column, row.size] = [i, Math.abs(x)]
+  })
 }

@@ -108,7 +108,30 @@ describe('sketches made solid', () => {
   })
 })
 
+describe('a sketch with several outlines', () => {
+  const two = (x: number) => ({ type: 'sketch', id: 's', on: { plane: 'floor' }, sketch: { points: { a: [-15, 0], b: [x, 0] }, curves: [{ type: 'circle', id: 'left', c: 'a', r: 5 }, { type: 'circle', id: 'right', c: 'b', r: 5 }], rules: [] } })
+  const rods = (how: string) => ({ type: 'pull', id: 'rods', sketch: 's', distance: 10, how })
+  const rod = Math.PI * 25 * 10
+
+  it('keeps the overlap with all of them', () => {
+    expect(make(design(plate, two(15), rods('keep'))).volume).toBeCloseTo(2 * rod, 5)
+  })
+
+  it('cuts with the ones that reach', () => {
+    expect(make(design(plate, two(15), rods('cut'))).volume).toBeCloseTo(24000 - 2 * rod, 5)
+    expect(make(design(plate, two(200), rods('cut'))).volume).toBeCloseTo(24000 - rod, 5)
+  })
+})
+
 describe('holes and edges', () => {
+  it('drills the holes that reach, though one misses or is there twice', () => {
+    const holes = (...at: number[][]) => ({ type: 'hole', id: 'h', on: 'plate.top', at, diameter: 6 })
+    const one = Math.PI * 9 * 10
+    expect(make(design(plate, holes([0, 0], [300, 0]))).volume).toBeCloseTo(24000 - one, 5)
+    expect(make(design(plate, holes([0, 0], [10, 0], [0, 0]))).volume).toBeCloseTo(24000 - 2 * one, 5)
+    expect(b.build(design(plate, holes([300, 0]))).problems.get('h')).toContain('cuts nothing')
+  })
+
   const holes = { type: 'hole', id: 'h', on: 'plate.top', at: [[-20, 0], [20, 0]], diameter: 5 }
 
   it('drills through, or to a depth', () => {

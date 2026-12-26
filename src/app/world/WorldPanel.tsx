@@ -4,7 +4,9 @@ import { weightText } from '../../cad/import/text.ts'
 import { MATERIALS } from '../../cad/looks.ts'
 import type { Material, TaskFile, Vec3 } from '../../core/format.ts'
 import { NumberField } from '../NumberField.tsx'
+import { LIBRARY } from '../../parts/library.ts'
 import type { PanelProps } from '../panel.ts'
+import { settle } from './rest.ts'
 import { boundsOf, change, fromPart, kindOf, loosen, needed, plain, put, remake, remove, rename, resize, sizeOf, stand, swap, tip, turn, weigh, type Kind, type Thing } from './things.ts'
 import '../steps.css'
 import './world.css'
@@ -20,8 +22,16 @@ export default function WorldPanel({ bench, open }: PanelProps) {
   const atStart = time === 0 && !playing
   const thing = task.objects.find((o) => o.id === chosen) ?? null
 
-  const set = (next: TaskFile) => bench.setTask(next)
-  const edit = (id: string, next: Thing) => set(change(task, id, next))
+  /** What each thing weighed while it could move, for when it's let go again. */
+  const loose = useRef(new Map<string, Thing>())
+  useEffect(() => loose.current.clear(), [example])
+
+  const set = (next: TaskFile, moved?: string) => bench.setTask(settle(next, moved))
+  const edit = (id: string, next: Thing) => {
+    const o = task.objects.find((o) => o.id === id)!
+    if (o.mass !== undefined && next.mass === undefined) loose.current.set(id, o)
+    set(change(task, id, next), o.pos[0] !== next.pos[0] || o.pos[1] !== next.pos[1] ? id : undefined)
+  }
   const add = (o: Thing | null) => {
     if (!o) return
     set(put(task, o))
@@ -39,7 +49,7 @@ export default function WorldPanel({ bench, open }: PanelProps) {
   useEffect(() => () => bench.arrange(null), [bench])
 
   const parts = [...library.values()].filter((p) => fromPart(p, task))
-  const own = parts.filter((p) => p.category === 'custom')
+  const own = parts.filter((p) => !LIBRARY.has(p.id))
   return (
     <div className="world">
       <h2>What’s around the robot</h2>
@@ -50,10 +60,13 @@ export default function WorldPanel({ bench, open }: PanelProps) {
             <button type="button" className="step-head" aria-expanded={o.id === chosen} onClick={() => setChosen(o.id === chosen ? null : o.id)}>
               <strong>{nameOf(o.id)}</strong><span>{o.mass === undefined ? 'fixed' : weightText(o.mass)}{needed(task, o.id) && ', in the task'}</span>
             </button>
-            {o.id === chosen && <ThingFields task={task} thing={o} onChange={(next) => edit(o.id, next)}
+            {o.id === chosen && <ThingFields task={task} thing={o} was={loose.current.get(o.id)} onChange={(next) => edit(o.id, next)}
               onRename={(name) => {
                 const next = rename(task, o.id, name)
-                setChosen(next.objects[task.objects.indexOf(o)]!.id)
+                const to = next.objects[task.objects.indexOf(o)]!.id
+                const was = loose.current.get(o.id)
+                if (was) loose.current.set(to, was)
+                setChosen(to)
                 set(next)
               }}
               onSwap={(old) => set(swap(task, old, o.id))}
@@ -83,18 +96,15 @@ export default function WorldPanel({ bench, open }: PanelProps) {
   )
 }
 
-interface FieldProps { task: TaskFile; thing: Thing; onChange: (next: Thing) => void; onRename: (name: string) => void; onSwap: (old: string) => void; onRemove: () => void }
+interface FieldProps { task: TaskFile; thing: Thing; was: Thing | undefined; onChange: (next: Thing) => void; onRename: (name: string) => void; onSwap: (old: string) => void; onRemove: () => void }
 
-function ThingFields({ task, thing: o, onChange, onRename, onSwap, onRemove }: FieldProps) {
+function ThingFields({ task, thing: o, was, onChange, onRename, onSwap, onRemove }: FieldProps) {
   const kind = kindOf(o)
   const size = sizeOf(o)
   const [sx, sy] = task.start.pos
-  /** What it weighed while it could move, for when it's let go again. */
-  const loose = useRef(o.mass === undefined ? null : o)
-  if (o.mass !== undefined) loose.current = o
   const resized = (at: number[], v: number) => stand(resize(o, size.map((s, i) => (at.includes(i) ? v / 1000 : s)) as Vec3), lift)
   const lift = boundsOf(o)[0][2]
-  const canMove = o.mass !== undefined || (kind !== null && kind !== 'ramp') || loose.current !== null
+  const canMove = o.mass !== undefined || (kind !== null && kind !== 'ramp') || was !== undefined
   const round = kind === 'ball' || kind === 'cylinder'
   const others = o.mass === undefined ? [] : task.objects.filter((t) => t !== o && t.mass !== undefined && needed(task, t.id))
   return (
@@ -117,7 +127,7 @@ function ThingFields({ task, thing: o, onChange, onRename, onSwap, onRemove }: F
       )}
       {o.mass !== undefined && <NumberField label="Weight" unit="g" value={mm(o.mass)} min={0.1} max={50000} onChange={(v) => onChange(weigh(o, v / 1000))} />}
       {canMove && (
-        <label className="tick"><input type="checkbox" checked={o.mass === undefined} onChange={(e) => onChange(e.target.checked ? weigh(o, null) : stand(loose.current ? { ...o, mass: loose.current.mass, inertia: loose.current.inertia } : loosen(o)))} />Fixed in place</label>
+        <label className="tick"><input type="checkbox" checked={o.mass === undefined} onChange={(e) => onChange(e.target.checked ? weigh(o, null) : loosen(o, was))} />Fixed in place</label>
       )}
       <fieldset className="pair"><legend>Where it is, from where the robot starts</legend>
         <NumberField label="Forward" unit="cm" value={cm(o.pos[0] - sx)} min={-300} max={300} onChange={(v) => onChange({ ...o, pos: [sx + v / 100, o.pos[1], o.pos[2]] })} />

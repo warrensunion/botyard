@@ -57,8 +57,12 @@ export function stand(o: Thing, lift = 0): Thing {
 }
 
 const names = (task: TaskFile) => ({ has: (id: string) => id === 'floor' || task.objects.some((o) => o.id === id) })
-/** Solid all through. */
-const full = (o: Thing) => volume(o.shape) * DENSITY[o.material ?? 'wood'].value
+/** Solid all through. Only a plain shape can change size or material, so for anything else it doesn't matter. */
+const full = (o: Thing) => (kindOf(o) && o.shape.type !== 'mesh' ? volume(o.shape) * DENSITY[o.material ?? 'wood'].value : 1)
+/** One thing with the weight of another, as heavy for its size as that was. */
+function heavier(was: Thing, now: Thing): Thing {
+  return was.mass === undefined ? now : weigh({ ...now, mass: was.mass, inertia: was.inertia }, (was.mass * full(now)) / full(was))
+}
 
 export function plain(kind: Kind, task: TaskFile): Thing {
   const material = kind === 'ramp' ? 'acrylic' : kind === 'ball' ? 'rubber' : 'wood'
@@ -89,13 +93,13 @@ export function fromPart(part: PartFile, task: TaskFile): Thing | null {
 export function resize(o: Thing, [l, w, h]: Vec3): Thing {
   const s = o.shape
   const shape: Thing['shape'] = s.type === 'box' ? { ...s, size: [l, w, h] } : s.type === 'cylinder' ? { ...s, radius: l / 2, length: h } : s.type === 'sphere' ? { ...s, radius: l / 2 } : { ...s, hulls: [wedge([l, w, h])] }
-  return s.type === 'mesh' || o.mass === undefined ? { ...o, shape } : { ...o, shape, mass: (o.mass * volume(shape)) / volume(s) }
+  return heavier(o, { ...o, shape })
 }
 
 export function remake(o: Thing, material: NonNullable<Thing['material']>): Thing {
   const { color, finish } = MATERIALS[material]
   const next: Thing = { ...o, material, shape: { ...o.shape, color, finish } }
-  return o.mass === undefined || o.shape.type === 'mesh' ? next : { ...next, mass: (o.mass * DENSITY[material].value) / DENSITY[o.material ?? 'wood'].value }
+  return heavier(o, next)
 }
 
 /** In kilograms, or null to fix it in place. */
@@ -105,8 +109,8 @@ export function weigh(o: Thing, mass: number | null): Thing {
   return { ...rest, mass, ...(inertia ? { inertia: inertia.map((i) => (i * mass) / old!) as Thing['inertia'] } : {}) }
 }
 
-/** Lets something fixed move again, with the weight of a solid one. */
-export const loosen = (o: Thing): Thing => ({ ...o, mass: full(o) })
+/** Lets something fixed move again. It's as heavy for its size as when it last could, or solid if it never has. */
+export const loosen = (o: Thing, was?: Thing): Thing => (was ? heavier(was, o) : { ...o, mass: full(o) })
 
 export const turn = (o: Thing, degrees: number): Thing => ({ ...o, quat: quatMul(aboutZ((degrees * Math.PI) / 180), o.quat) })
 /** A quarter turn onto its side. With `turn`, that reaches every way up. */
@@ -159,4 +163,11 @@ export function swap(task: TaskFile, old: string, by: string): TaskFile {
   const { [by]: _, ...vary } = task.vary?.objects ?? {}
   const placed = { ...into, pos: [out.pos[0], out.pos[1], into.pos[2]] as Vec3 }
   return point({ ...task, objects: task.objects.flatMap((o) => (o === out ? [placed] : o === into ? [] : [o])), ...(task.vary ? { vary: { ...task.vary, objects: vary } } : {}) }, old, by)
+}
+
+/** What the task was about as it came, and what it's about now, wherever those differ. */
+export function standIns(came: TaskFile, now: TaskFile): [string, string][] {
+  const about = (task: TaskFile) => task.goals.flatMap((g) => [...('object' in g ? [g.object] : []), ...('of' in g ? [g.of] : [])])
+  const [was, is] = [about(came), about(now)]
+  return [...new Map(was.map((id, i): [string, string] => [id, is[i]!]).filter(([a, b]) => a !== b))]
 }

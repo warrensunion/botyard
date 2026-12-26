@@ -174,3 +174,19 @@ describe('what a sketch encloses', () => {
     expect(() => regionsOf(sketch({}, []))).toThrow('nothing in this sketch')
   })
 })
+
+it('works out what can move in the biggest sketch there can be, without the page stopping', () => {
+  // Every point is tied to others all over the sketch, which is the slowest kind.
+  const n = 300
+  const at = (i: number): Point => [(i * 37) % 200, (i * 91) % 170]
+  const points = Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, at(i)]))
+  const rules = Array.from({ length: n }, (_, i): Rule => {
+    const [a, b] = [i, (i * 7 + 13) % n]
+    return { type: 'distance', id: `r${i}`, a: `p${a}`, b: `p${b === a ? (b + 1) % n : b}`, along: null, value: 10 }
+  })
+  const start = process.cpuUsage()
+  const { free } = movable(Sketch.parse({ points, curves: [], rules }))
+  const { user, system } = process.cpuUsage(start)
+  expect(free).toBeGreaterThan(n - 1)
+  expect((user + system) / 1e6).toBeLessThan(2)
+})

@@ -37,6 +37,9 @@ export interface State {
   traces: Traces
 }
 
+/** What a person can change about an example. */
+type Changes = Pick<State, 'robot' | 'task' | 'sketch' | 'uploaded' | 'build' | 'seed'> & { hex: string }
+
 export interface Loaded { robot: RobotFile; library: PartLibrary; task: TaskFile; bodies: string[]; poses: Float32Array }
 
 const SERIAL_KEEP = 20_000
@@ -60,6 +63,8 @@ export class Session implements BenchApi {
   private readonly listeners = new Set<() => void>()
   private run = 0
   private hex: string
+  /** How each example was left, so looking at another doesn't lose anything. Reloading the page does. */
+  private readonly left = new Map<string, Changes>()
   private loaded: Loaded | null = null
   private lastText = 0
   private uploading: Promise<Build> | null = null
@@ -190,11 +195,21 @@ export class Session implements BenchApi {
   }
 
   /** Clears the bench, keeping the person's own parts and speed. */
-  private place(example: Example): void {
-    this.hex = example.hex
-    const { rate, traces, custom, library } = this.state
-    this.set({ ...starting(example), rate, traces, custom, library })
+  private place(example: Example, { hex, ...changes }: Partial<Changes> = {}): void {
+    const { rate, traces, custom, library, robot, task, sketch, uploaded, build, seed } = this.state
+    this.left.set(this.state.example.id, { robot, task, sketch, uploaded, build: build.state === 'building' ? { state: 'shipped' } : build, seed, hex: this.hex })
+    this.hex = hex ?? example.hex
+    this.set({ ...starting(example), ...changes, rate, traces, custom, library })
     this.load(false)
+  }
+
+  /** Whether anything about the example is different from how it came. */
+  get changed(): boolean {
+    const { example, robot, task, sketch } = this.state
+    return robot !== example.robot || task !== example.task || sketch !== example.sketch
+  }
+  startOver(): void {
+    this.place(this.state.example)
   }
 
   open(setup: Setup): void {
@@ -203,11 +218,11 @@ export class Session implements BenchApi {
 
   choose(id: string): void {
     const example = EXAMPLES.find((e) => e.id === id)
-    if (!example) return
+    if (!example || example === this.state.example) return
     const url = new URL(location.href)
     url.searchParams.set('example', id)
     history.replaceState(null, '', url)
-    this.place(example)
+    this.place(example, this.left.get(id))
   }
 
   edit(sketch: string): void {

@@ -1,0 +1,50 @@
+# 08 Shape editor: results
+
+December 25, 2026. **Fingers designed in the app lift a soup can that the standard gripper can't get round.** This page also covers your own
+objects in the world, which Warren asked for along the way.
+
+## Try it
+
+`npm run dev`, open **Pick up the can** and press Run. Then **Shapes**, **Notched finger**, change it, **Use it**, sit it on the left jaw,
+**Use the underside**, **Put it on**, Run. Its mirror image goes on the other jaw. Go back and change the shape, and both fingers follow.
+
+Tests: `npx vitest run tests/editor tests/world tests/arm/fingers.test.ts tests/cad/pair.test.ts`.
+
+## What it does
+
+- **Sketches** with lines, arcs, circles and rectangles that snap as you draw. Rules for length, angle, parallel, equal, touching and more.
+  A rule that can't hold is refused, and it names what it clashes with.
+- **Solids:** pull up, spin, drill, round or bevel an edge, add, cut, keep the overlap. Every step can be changed later. If a later step
+  breaks, it says which and keeps the rest.
+- **Gears** from a tooth count and size, with a warning when teeth would be undercut.
+- **Use it:** pick a material, put it on the robot, or save it as STL, STEP or a design to open again.
+- **World:** add boxes, balls, cylinders, ramps or your own parts, drag them about, and swap one for the thing the robot has to pick up.
+  They rest on whatever is under them, so a ball can start on a ramp. It rolls down at 5/7 of g sin θ, as a solid ball should.
+
+## The can
+
+It's a No. 1 picnic can, 65.3 mm across the body. `tasks/lift-can.json` has the sources. We put it at 350 g, an estimate for soup and can
+together.
+
+| Gripper | Can as it is, friction 0.3 | Slippery can, friction 0.15 |
+|---|---|---|
+| Standard | Can't get round it: it opens to 63.4 mm | |
+| Notched fingers | Lifted, squeezing under 8 N a side | Lifted |
+| The same fingers with the notch filled in | Held, squeezing over twice as hard | Dropped, at the full 11 N |
+
+So the notch isn't the only thing that helps: these fingers also open wider. The notch is what lets them squeeze gently and hold a slippery can. The
+0.3 is a low guess, because we found no measured figure for printed plastic on steel.
+
+## Numbers
+
+| Asked for | Got |
+|---|---|
+| Two gears at the right ratio within 0.5% | Within 0.5%, over any quarter of a tooth |
+| A saved design gives the same solid to 9 digits | It does |
+| Dragging in a sketch of 30 rules, over 30 updates a second | 0.8 ms of processor time a move with 34 rules, where 33 ms is allowed. Drawing the page isn't in that, and the frame rate wasn't measured |
+| A bracket with two holes | About 15 clicks and one or two typed numbers from nothing. Two clicks with the ready-made one |
+
+The computer was 75 to 97% busy with other projects.
+
+The clicks, from nothing: Shapes, Nothing yet, Drawing, Standing facing you, seven for the outline, Done, type how far to pull it, click a
+face, Drill here, click again for the second hole. **We counted these ourselves.** Nobody new to it has tried.

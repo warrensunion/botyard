@@ -3,6 +3,19 @@
   "id": "lift-can",
   "title": "Lift the can",
   "ask": "Pick up the soup can and hold it up for a second.",
+  "sources": {
+    "size": {
+      "title": "Can Standards for Can Seaming: 3 piece 211 x 400, 65.30 mm across the body and 101.60 mm tall",
+      "url": "https://canseamers.com/?p=71062",
+      "accessed": "2026-12-25"
+    },
+    "rims": {
+      "title": "Cans - CooksInfo: No. 1 picnic is 211 x 400, holding 10 1/2 to 12 oz. 211 is 2 11/16 inches, or 68.3 mm",
+      "url": "https://www.cooksinfo.com/cans",
+      "accessed": "2026-12-25",
+      "note": "We take that as the width over the rims. The 350 g is our estimate: 10 1/2 oz of soup is 298 g, and we guessed 50 g for the can"
+    }
+  },
   "objects": [
     { "id": "can", "shape": { "type": "cylinder", "radius": 0.03265, "length": 0.0956, "color": "#b8433a", "finish": "plastic" }, "pos": [0.16, 0, 0.03415], "quat": [0.7071067811865476, 0, 0.7071067811865476, 0], "mass": 0.35, "friction": 0.4, "material": "steel",
       "more": [

@@ -123,7 +123,7 @@ export function Sketching({ title, sketch, behind, space, onChange, onDone }: Pr
       {picked.length > 0 && (
         <section className="picked">
           <h3>{describe(sketch, picked)}</h3>
-          {sizes.map((o) => <NumberField key={`${picked.join()} ${o.label}`} label={o.label} unit={o.unit} value={o.now} min={o.unit === 'mm' ? 0 : -360} measured={o.set === null} onChange={(v) => take(o, v)} />)}
+          {sizes.map((o) => <NumberField key={`${picked.join()} ${o.label}`} label={o.label} unit={o.unit} value={o.now} {...(o.unit === 'mm' ? { min: 0 } : { min: -360, max: 360 })} measured={o.set === null} onChange={(v) => take(o, v)} />)}
           <div className="rule-buttons">
             {rules.map((o) => <button key={o.label} type="button" onClick={() => take(o)}>{o.label}</button>)}
             {picked.some((id) => sketch.points[id] || sketch.curves.some((c) => c.id === id)) && <button type="button" onClick={() => erase(picked)}>Delete</button>}

@@ -30,6 +30,7 @@ const blink = ':00000001FF\n'
 beforeEach(() => {
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal('location', new URL('http://localhost/'))
+  vi.stubGlobal('history', { replaceState() {} })
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -56,6 +57,32 @@ describe('what panels can do to the bench', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     vi.stubGlobal('fetch', compiler({ ok: false, diagnostics: [{ line: 2, column: 1, message: 'no' }], output: '' }))
     expect(await s.upload()).toMatchObject({ state: 'failed', diagnostics: [{ line: 2 }] })
+  })
+
+  it('keeps what was changed in one example while another is open', async () => {
+    const s = new Session()
+    const [first, second] = [EXAMPLES[0]!, EXAMPLES[1]!]
+    const task = { ...first.task, ask: 'Something else' }
+    s.setTask(task)
+    vi.stubGlobal('fetch', compiler({ ok: true, hex: blink, flashBytes: 10, ramBytes: 1 }))
+    s.edit('// mine')
+    await s.upload()
+    s.setSeed(3)
+    expect(s.changed).toBe(true)
+
+    s.choose(second.id)
+    expect(s.get()).toMatchObject({ task: second.task, sketch: second.sketch, seed: 0 })
+    expect(s.changed).toBe(false)
+    s.choose(first.id)
+    expect(s.get()).toMatchObject({ task, sketch: '// mine', uploaded: '// mine', build: { state: 'built' }, seed: 3 })
+    expect(FakeWorker.last.load).toMatchObject({ play: false, task, programs: { [first.board]: new Uint8Array() } })
+
+    // Clicking the one that's open changes nothing, and starting over does.
+    s.choose(first.id)
+    expect(s.get().task).toBe(task)
+    s.startOver()
+    expect(s.get()).toMatchObject({ task: first.task, sketch: first.sketch, build: { state: 'shipped' } })
+    expect(s.changed).toBe(false)
   })
 
   it('opens a whole setup without a compiler, as a recording must', () => {
