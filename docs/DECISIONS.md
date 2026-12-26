@@ -2,6 +2,15 @@
 
 Newest first. Each says what we chose, why, and what would change our mind.
 
+## December 25, 2026
+
+- **RoboRig is for testing your own designs.** Warren's idea: it reads your build spec, or you make an exact copy by hand. So the Builder
+  and build specs come before more kinds of parts.
+- **Gripper fingers come off.** A bare gripper has a port on each jaw, so a finger is an ordinary part that anyone can redesign.
+- **The can shows the notch, the standard gripper doesn't.** Two things differ between them, how wide they open and the notch, so the
+  tests also run our finger with its notch filled in. That one needs a harder squeeze and drops the can when it's slippery.
+- **Designs are in millimetres,** the one file here that isn't in metres. People type these numbers.
+
 ## December 24, 2026
 
 - **One session works through the jobs in turn, instead of a swarm.** Warren's call, after other projects left no room to run several
