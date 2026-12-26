@@ -15,6 +15,7 @@ import { MODELS } from '../parts/library.ts'
 import { MujocoEngine, loadEngine } from '../physics/mujoco-engine.ts'
 import { writeModel } from '../physics/mjcf.ts'
 import { GoalTracker, type GoalReport } from './goals.ts'
+import { shifted } from './rest.ts'
 
 export const PHYSICS_STEP = 0.001
 /** Longest the circuit goes without being solved, in seconds. */
@@ -111,7 +112,7 @@ export class Simulation {
     this.circuit = new Circuit(nets.length, elements, grounds)
     this.wires = nets.filter((net) => net.pins.length > 1).map(({ id, pins, logicOnly }) => ({ pins, volts: logicOnly ? () => this.wiring.shown(id) : () => this.circuit.v[id]! }))
 
-    this.task = vary(options.task, seed)
+    this.task = vary(options.task, seed, this.assembly)
     const xml = writeModel(this.assembly, traits, { timestep: PHYSICS_STEP, start: this.task.start, objects: this.task.objects })
     const joints = this.assembly.bodies.filter((b) => b.joint).map((b) => `${b.instance}.${b.joint!.id}`)
     this.physics = new MujocoEngine(mj, xml, this.assembly.bodies.map((b) => b.name), this.task.objects.map((o) => o.id), joints)
@@ -247,15 +248,26 @@ export class Simulation {
   }
 }
 
-/** Moves the start and objects a little, by the task's own limits. Seed 0 leaves them alone. */
-export function vary(task: TaskFile, seed: number): TaskFile {
+/**
+ * Moves the start and objects a little, by the task's own limits. Layout 0 leaves them alone. When that would put
+ * something inside or on top of something else, everything moves by less.
+ */
+export function vary(task: TaskFile, seed: number, robot: Assembly): TaskFile {
   if (!task.vary || seed === 0) return task
   const random = Random.named(seed, 'task')
-  const nudge = (at: Vec3, by: Vec3): Vec3 => [at[0] + random.spread(by[0]), at[1] + random.spread(by[1]), at[2] + random.spread(by[2])]
+  const draw = (by: Vec3): Vec3 => [random.spread(by[0]), random.spread(by[1]), random.spread(by[2])]
   const { startPos, startYaw, objects } = task.vary
-  return {
-    ...task,
-    start: { pos: nudge(task.start.pos, startPos), yaw: task.start.yaw + random.spread(startYaw) },
-    objects: task.objects.map((o) => ({ ...o, pos: nudge(o.pos, objects[o.id] ?? [0, 0, 0]) })),
+  const start = draw(startPos)
+  const yaw = random.spread(startYaw)
+  const nudges = task.objects.map((o) => draw(objects[o.id] ?? [0, 0, 0]))
+  for (const share of [1, 0.5, 0.25, 0.1]) {
+    const nudge = (at: Vec3, by: Vec3): Vec3 => [at[0] + share * by[0], at[1] + share * by[1], at[2] + share * by[2]]
+    const next = shifted(task, {
+      ...task,
+      start: { pos: nudge(task.start.pos, start), yaw: task.start.yaw + share * yaw },
+      objects: task.objects.map((o, i) => (objects[o.id] ? { ...o, pos: nudge(o.pos, nudges[i]!) } : o)),
+    }, robot)
+    if (next) return next
   }
+  return task
 }

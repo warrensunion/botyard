@@ -1,7 +1,7 @@
 // Writes a MuJoCo model for one assembled robot standing in one task's world.
 import type { Assembly, AssembledBody } from '../core/assembly.ts'
 import type { JointTraits } from '../core/device.ts'
-import type { Material, Quat, Shape, TaskFile, Vec3 } from '../core/format.ts'
+import type { Material, Shape, TaskFile, Vec3 } from '../core/format.ts'
 import { frictionBetween } from '../core/materials.ts'
 import { IDENTITY, aboutZ, compose, rotate, type Pose } from '../core/math.ts'
 
@@ -137,12 +137,8 @@ function robotBody(b: AssembledBody, children: Map<string, AssembledBody[]>, tra
   return out.join('')
 }
 
-export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, JointTraits>, world: WorldSetup): string {
-  const children = new Map<string, AssembledBody[]>()
-  for (const b of assembly.bodies) if (b.parent) children.set(b.parent, [...(children.get(b.parent) ?? []), b])
-
-  // Stand the robot on the floor: find its lowest solid point and lift it so that point is at z = start.
-  const yaw: Quat = aboutZ(world.start.yaw)
+/** Where the robot's first body goes, so that its lowest solid point is as high as the task says it starts. */
+export function rootPose(assembly: Assembly, start: WorldSetup['start']): Pose {
   const poses = new Map<string, Pose>()
   let lowest = Infinity
   for (const b of assembly.bodies) {
@@ -150,7 +146,14 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
     poses.set(b.name, pose)
     for (const s of b.body.shapes) if (s.collide) lowest = Math.min(lowest, lowestPoint(s, pose))
   }
-  const [x, y, z] = world.start.pos
+  const [x, y, z] = start.pos
+  return { pos: [x, y, z - lowest], quat: aboutZ(start.yaw) }
+}
+
+export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, JointTraits>, world: WorldSetup): string {
+  const children = new Map<string, AssembledBody[]>()
+  for (const b of assembly.bodies) if (b.parent) children.set(b.parent, [...(children.get(b.parent) ?? []), b])
+
   const root = assembly.bodies[0]!
 
   const extras: Extras = { meshes: [], surfaces: { robot: [], objects: [] } }
@@ -164,7 +167,7 @@ export function writeModel(assembly: Assembly, traits: ReadonlyMap<string, Joint
     extras.surfaces.objects.push(surfaces(shapes, written, o.material))
     return `<body name="${o.id}" pos="${list(o.pos)}" quat="${list(o.quat)}">${o.mass ? '<freejoint/>' : ''}${o.mass && o.inertia ? inertial([0, 0, 0], o.mass, o.inertia) : ''}${written.map((g) => g.xml).join('')}</body>`
   })
-  const robot = robotBody(root, children, traits, { pos: [x, y, z - lowest], quat: yaw }, extras)
+  const robot = robotBody(root, children, traits, rootPose(assembly, world.start), extras)
   const gears = [...assembly.parts].flatMap(([instance, part]) => part.gears.map((g) =>
     `<joint joint1="${text(`${instance}.${g.joint}`)}" joint2="${text(`${instance}.${g.follows}`)}" polycoef="${list([g.offset, g.ratio, 0, 0, 0])}" solref="0.004 1" solimp="0.99 0.9999 0.0001"/>`))
 

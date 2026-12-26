@@ -35,11 +35,15 @@ export function forgetDesign(id: string): void {
   write(all().filter(isNot(id)))
 }
 
-/** The same design, with a name and id of its own if someone's other design has them. */
-export function unclashed(design: Design, saved: Design[]): Design {
-  const same = saved.find((d) => d.id === design.id)
-  if (!same || JSON.stringify(same) === JSON.stringify(design)) return design
+/**
+ * The design to work on when someone starts from this one, with a name nothing else has. Its id is new to every tab and
+ * every version of RoboRig, so saving it can't replace anything. One that's kept already, unchanged, is that one.
+ */
+export function ownCopy(design: Design): Design {
+  const saved = savedDesigns()
+  const same = saved.find((d) => JSON.stringify({ ...d, id: design.id }) === JSON.stringify(design))
+  if (same) return same
   let { name } = design
   for (let n = 2; saved.some((d) => d.name === name); n++) name = `${design.name.slice(0, LONGEST - 4)} ${n}`
-  return { ...design, name, id: idFrom(name, { has: (id) => saved.some((d) => d.id === id) }) }
+  return { ...design, name, id: `${idFrom(name, new Set()).slice(0, 30)}-${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36)}` }
 }

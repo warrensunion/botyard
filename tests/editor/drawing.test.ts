@@ -86,6 +86,25 @@ describe('rules on offer', () => {
   })
 
 
+  it('changes the size that is there, when a line is measured across or up', () => {
+    const s = drawRectangle(EMPTY, at(5, 5), at(40, 20))!
+    const across = offers(s, ['point-1', 'point-2']).find((o) => o.label === 'Across')!
+    if (across.kind !== 'size') throw new Error('Not a size')
+    const sized = withRule(s, across.rule(30), null)
+    const out = solver.solve(sized.sketch)
+    if (!out.ok) throw new Error('No answer')
+    // A length as well would only say the same thing, so another number for it could never be true.
+    const [size, ...others] = offers(out.sketch, ['line-1'])
+    expect(size).toMatchObject({ kind: 'size', label: 'Across', now: 30, set: sized.id })
+    expect(others.map((o) => o.label)).toEqual(['Upright'])
+    if (size!.kind !== 'size') throw new Error('Not a size')
+    expect(solver.solve(withRule(out.sketch, size!.rule(40), size!.set).sketch).ok).toBe(true)
+    // On a slope the two are different, and both can be set.
+    const slope = drawLine(EMPTY, at(0, 0), at(30, 20), false)!.sketch
+    const wide = withRule(slope, { type: 'distance', a: 'point-1', b: 'point-2', along: 'x', value: 30 }, null).sketch
+    expect(offers(wide, ['line-1']).map((o) => o.label)).toEqual(['Across', 'Length', 'Level', 'Upright'])
+  })
+
   it('swaps level for upright, and doesn’t offer what is already true', () => {
     const level = drawLine(EMPTY, at(0, 0), { ...at(20, 0), inLine: 'level' }, false)!.sketch
     const labels = offers(level, ['line-1']).map((o) => o.label)

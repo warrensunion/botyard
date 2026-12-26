@@ -159,7 +159,7 @@ function possible(s: Sketch, picked: readonly string[]): Offer[] {
   }
   /** The rule already setting this size, so a new number changes it and doesn't add another. */
   const setBy = (test: (r: Rule) => boolean) => s.rules.find(test)?.id ?? null
-  const between = (label: string, a: string, b: string, along: 'x' | 'y' | null): Offer => {
+  const between = (label: string, a: string, b: string, along: 'x' | 'y' | null): Extract<Offer, { kind: 'size' }> => {
     const [p, q] = [pointIn(s, a), pointIn(s, b)]
     const same = setBy((r) => r.type === 'distance' && r.along === along && ((r.a === a && r.b === b) || (r.a === b && r.b === a)))
     // Points at the left or bottom come first, so every size on show is positive.
@@ -180,7 +180,11 @@ function possible(s: Sketch, picked: readonly string[]): Offer[] {
     case '0 1 0': {
       if (isAxis(a)) return []
       const { a: from, b: to } = drawn(a)
-      return [between('Length', from, to, null), rule('Level', { type: 'level', a: from, b: to }), rule('Upright', { type: 'upright', a: from, b: to })]
+      const set = [between('Across', from, to, 'x'), between('Up', from, to, 'y')].filter((o) => o.set)
+      const length = between('Length', from, to, null)
+      // A level line that's 30 across is 30 long, so a length would only say it again.
+      const spare = !length.set && set.some((o) => o.now === length.now)
+      return [...set, ...(spare ? [] : [length]), rule('Level', { type: 'level', a: from, b: to }), rule('Upright', { type: 'upright', a: from, b: to })]
     }
     case '0 0 1': {
       const c = s.curves.find((c) => c.id === a)!

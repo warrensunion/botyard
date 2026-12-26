@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { weightText } from '../../cad/import/text.ts'
 import { MATERIALS } from '../../cad/looks.ts'
+import { assemble } from '../../core/assembly.ts'
+import { boundsOf, stand } from '../../core/bounds.ts'
 import type { Material, TaskFile, Vec3 } from '../../core/format.ts'
-import { NumberField } from '../NumberField.tsx'
 import { LIBRARY } from '../../parts/library.ts'
+import { robotAt, settle } from '../../sim/rest.ts'
+import { NumberField } from '../NumberField.tsx'
 import type { PanelProps } from '../panel.ts'
-import { settle } from './rest.ts'
-import { boundsOf, change, fromPart, kindOf, loosen, needed, plain, put, remake, remove, rename, resize, sizeOf, stand, swap, tip, turn, weigh, type Kind, type Thing } from './things.ts'
+import { change, fromPart, kindOf, loosen, needed, plain, put, remake, remove, rename, resize, sizeOf, swap, tip, turn, weigh, type Kind, type Thing } from './things.ts'
 import '../steps.css'
 import './world.css'
 
@@ -17,24 +19,26 @@ const mm = (v: number) => +(v * 1000).toFixed(2)
 const cm = (v: number) => +(v * 100).toFixed(2)
 
 export default function WorldPanel({ bench, open }: PanelProps) {
-  const { task, example, library, time, playing } = useSyncExternalStore(bench.subscribe, bench.get)
+  const { task, example, robot, library, time, playing } = useSyncExternalStore(bench.subscribe, bench.get)
   const [chosen, setChosen] = useState<string | null>(null)
   const atStart = time === 0 && !playing
   const thing = task.objects.find((o) => o.id === chosen) ?? null
 
-  /** What each thing weighed while it could move, for when it's let go again. */
-  const loose = useRef(new Map<string, Thing>())
-  useEffect(() => loose.current.clear(), [example])
+  /** What each thing weighed while it could move, for when it's let go again. Every example has its own. */
+  const all = useRef(new Map<typeof example, Map<string, Thing>>())
+  if (!all.current.has(example)) all.current.set(example, new Map())
+  const loose = all.current.get(example)!
 
-  const set = (next: TaskFile, moved?: string) => bench.setTask(settle(next, moved))
+  /** Stands everything up again after one thing changed. */
+  const set = (next: TaskFile, id: string, instead?: string) => bench.setTask(settle(next, robotAt(assemble(robot, library), next.start), { id, was: task, ...(instead ? { instead } : {}) }))
   const edit = (id: string, next: Thing) => {
     const o = task.objects.find((o) => o.id === id)!
-    if (o.mass !== undefined && next.mass === undefined) loose.current.set(id, o)
-    set(change(task, id, next), o.pos[0] !== next.pos[0] || o.pos[1] !== next.pos[1] ? id : undefined)
+    if (o.mass !== undefined && next.mass === undefined) loose.set(id, o)
+    set(change(task, id, next), id)
   }
   const add = (o: Thing | null) => {
     if (!o) return
-    set(put(task, o))
+    set(put(task, o), o.id)
     setChosen(o.id)
   }
   const move = (id: string, [dx, dy]: [number, number]) => {
@@ -60,19 +64,19 @@ export default function WorldPanel({ bench, open }: PanelProps) {
             <button type="button" className="step-head" aria-expanded={o.id === chosen} onClick={() => setChosen(o.id === chosen ? null : o.id)}>
               <strong>{nameOf(o.id)}</strong><span>{o.mass === undefined ? 'fixed' : weightText(o.mass)}{needed(task, o.id) && ', in the task'}</span>
             </button>
-            {o.id === chosen && <ThingFields task={task} thing={o} was={loose.current.get(o.id)} onChange={(next) => edit(o.id, next)}
+            {o.id === chosen && <ThingFields task={task} thing={o} was={loose.get(o.id)} onChange={(next) => edit(o.id, next)}
               onRename={(name) => {
                 const next = rename(task, o.id, name)
                 const to = next.objects[task.objects.indexOf(o)]!.id
-                const was = loose.current.get(o.id)
-                if (was) loose.current.set(to, was)
+                const was = loose.get(o.id)
+                if (was) loose.set(to, was)
                 setChosen(to)
-                set(next)
+                bench.setTask(next)
               }}
-              onSwap={(old) => set(swap(task, old, o.id))}
+              onSwap={(old) => set(swap(task, old, o.id), o.id, old)}
               onRemove={() => {
                 setChosen(null)
-                set(remove(task, o.id))
+                set(remove(task, o.id), o.id)
               }} />}
           </li>
         ))}
@@ -91,7 +95,7 @@ export default function WorldPanel({ bench, open }: PanelProps) {
         </div>
         {!own.length && <p>Make a shape in the Shapes tab, or bring one in with Import, and it will be in that list.</p>}
       </section>
-      {task !== example.task && <button type="button" className="world-reset" onClick={() => (setChosen(null), set(example.task))}>Put everything back</button>}
+      {task !== example.task && <button type="button" className="world-reset" onClick={() => (setChosen(null), bench.setTask(example.task))}>Put everything back</button>}
     </div>
   )
 }

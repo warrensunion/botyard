@@ -1,7 +1,7 @@
 // Designs kept in the browser, and what's refused before it can be kept.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Design, Sketch } from '../../src/cad/editor/design.ts'
-import { forgetDesign, saveDesign, savedDesigns, unclashed } from '../../src/cad/editor/saved.ts'
+import { forgetDesign, saveDesign, savedDesigns, ownCopy } from '../../src/cad/editor/saved.ts'
 
 let store: Map<string, string>
 beforeEach(() => {
@@ -24,18 +24,34 @@ describe('designs kept in this browser', () => {
   it('aren’t replaced by someone else’s that happens to have the same id', () => {
     const mine = design('plate', 'Plate', 20)
     saveDesign(mine)
-    const theirs = unclashed(design('plate', 'Friend plate'), savedDesigns())
-    expect(theirs).toMatchObject({ id: 'friend-plate', name: 'Friend plate' })
+    const theirs = ownCopy(design('plate', 'Friend plate'))
+    expect(theirs.name).toBe('Friend plate')
+    expect(theirs.id).toMatch(/^friend-plate-/)
     saveDesign(theirs)
     expect(savedDesigns()).toEqual([theirs, mine])
     // Two with one name would look the same in the list.
-    expect(unclashed(design('plate', 'Plate'), savedDesigns())).toMatchObject({ id: 'plate-2', name: 'Plate 2' })
-    expect(unclashed(design('plate', 'P'.repeat(60)), [design('plate', 'P'.repeat(60))]).name.length).toBeLessThanOrEqual(60)
+    expect(ownCopy(design('plate', 'Plate')).name).toBe('Plate 2')
+    saveDesign(design('long', 'P'.repeat(60), 20))
+    expect(Design.parse(ownCopy(design('plate', 'P'.repeat(60)))).name).toMatch(/P 2$/)
+  })
+
+  it('aren’t replaced by a new one, whatever else is kept or being made in another tab', () => {
+    // Too long for this version, so it isn't in the list.
+    const long = { ...design('wheel', 'Wheel'), steps: Array.from({ length: 301 }, (_, i) => ({ type: 'box', id: `box-${i}`, size: [1, 1, 1] })) }
+    store.set('roborig.designs', JSON.stringify([long]))
+    const [one, two] = [ownCopy(design('wheel', 'Wheel')), ownCopy(design('wheel', 'Wheel'))]
+    expect(one.id).not.toBe(two.id)
+    saveDesign(one)
+    saveDesign(two)
+    expect(JSON.parse(store.get('roborig.designs')!)).toEqual([two, one, long])
   })
 
   it('open as themselves from a file, if nothing changed since', () => {
-    saveDesign(design('plate', 'Plate'))
-    expect(unclashed(design('plate', 'Plate'), savedDesigns())).toEqual(design('plate', 'Plate'))
+    const mine = ownCopy(design('plate', 'Plate'))
+    saveDesign(mine)
+    expect(ownCopy(mine)).toEqual(mine)
+    // Or from the same start again, if it was only looked at.
+    expect(ownCopy(design('plate', 'Plate'))).toEqual(mine)
   })
 
   it('stay put when this version can’t read one of them', () => {

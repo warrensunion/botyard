@@ -50,10 +50,10 @@ export const Rule = z.discriminatedUnion('type', [
 export type Rule = z.infer<typeof Rule>
 
 export const Sketch = z.strictObject({
-  // Far more than anyone draws by hand, and few enough that the page keeps up.
-  points: z.record(Id, Point).refine((p) => Object.keys(p).length <= 400, 'too many points'),
-  curves: z.array(Curve).max(300),
-  rules: z.array(Rule).max(300),
+  // More than anyone draws by hand, and few enough that dragging keeps up: the solver's work grows with the cube of them.
+  points: z.record(Id, Point).refine((p) => Object.keys(p).length <= 200, 'too many points'),
+  curves: z.array(Curve).max(120),
+  rules: z.array(Rule).max(120),
 }).superRefine((s, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: 'custom', message })
   const points = new Set([ORIGIN, ...Object.keys(s.points)])

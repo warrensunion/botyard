@@ -1,0 +1,182 @@
+// Works out what each thing that can move is standing on, so nothing starts inside anything else.
+import type { Assembly } from '../core/assembly.ts'
+import { boundsOf, type Solid } from '../core/bounds.ts'
+import { cos, sin } from '../core/dmath.ts'
+import type { Shape, TaskFile, Vec3 } from '../core/format.ts'
+import { compose, rotate, type Pose } from '../core/math.ts'
+import { rootPose } from '../physics/mjcf.ts'
+
+type Thing = TaskFile['objects'][number]
+
+/** Heights this close, in metres, are the same height. */
+const NEAR = 1e-4
+/** Things that overlap by less than this from side to side are side by side. It's far more than rounding adds up to. */
+const SLIVER = 5e-5
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+/** How far a shape reaches in any direction from the world's middle. */
+type Reach = (way: Vec3) => number
+function reachOf(on: Pose, s: Shape): Reach {
+  const { pos, quat } = compose(on, s)
+  if (s.type === 'mesh') {
+    const points = s.hulls.flat().map((p) => compose({ pos, quat }, { pos: p, quat: [1, 0, 0, 0] }).pos)
+    return (way) => points.reduce((far, p) => Math.max(far, dot(p, way)), -Infinity)
+  }
+  if (s.type === 'sphere') return (way) => dot(pos, way) + s.radius * Math.sqrt(dot(way, way))
+  const [x, y, z] = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as Vec3[]).map((axis) => rotate(quat, axis)) as [Vec3, Vec3, Vec3]
+  if (s.type === 'box') return (way) => dot(pos, way) + (Math.abs(dot(x, way)) * s.size[0] + Math.abs(dot(y, way)) * s.size[1] + Math.abs(dot(z, way)) * s.size[2]) / 2
+  return (way) => dot(pos, way) + (Math.abs(dot(z, way)) * s.length) / 2 + s.radius * Math.sqrt(dot(x, way) ** 2 + dot(y, way) ** 2)
+}
+/** Each piece on its own, so there's room inside a bin. */
+const piecesOf = (o: Solid): Reach[] => [o.shape, ...o.more].filter((s) => s.collide)
+  .flatMap((s): Shape[] => (s.type === 'mesh' ? s.hulls.map((hull) => ({ ...s, hulls: [hull] })) : [s])).map((s) => reachOf(o, s))
+
+const GOLDEN = (Math.sqrt(5) - 1) / 2
+/** The least a function with a single dip gets to between two places. */
+function least(f: (t: number) => number, low: number, high: number, close: number): number {
+  let [a, b] = [high - GOLDEN * (high - low), low + GOLDEN * (high - low)]
+  let [fa, fb] = [f(a), f(b)]
+  while (high - low > close) {
+    if (fa < fb) [high, b, fb, a] = [b, a, fa, b - GOLDEN * (b - low)], fa = f(a)
+    else [low, a, fa, b] = [a, b, fb, a + GOLDEN * (high - a)], fb = f(b)
+  }
+  return Math.min(fa, fb)
+}
+
+/**
+ * How far to raise one thing so it clears another that it overlaps from above. Two solid shapes are clear once some flat
+ * sheet fits between them, so this tries sheets at every tilt and takes the one that asks for the least. Any sheet is
+ * enough, so it can only come out a hair too high, never too low. Flat is tried by itself, so flat on flat is exact.
+ */
+function clearance(top: Reach, under: Reach): number {
+  const tilt = (p: number) => p + p * p * p * p * p
+  const lift = (x: number, y: number) => under([x, y, 1]) + top([-x, -y, -1])
+  const across = (x: number) => Math.min(lift(x, 0), least((q) => lift(x, tilt(q)), -4.5, 4.5, 1e-4))
+  return Math.min(across(0), least((p) => across(tilt(p)), -4.5, 4.5, 1e-4))
+}
+
+const LOOKS = 24
+/** Whether one is over or under the other at all, and not just beside it: whether their shadows on the floor overlap. */
+function overlap(a: Reach, b: Reach): boolean {
+  const deep = (angle: number) => {
+    const [x, y] = [cos(angle), sin(angle)]
+    return a([x, y, 0]) + b([-x, -y, 0])
+  }
+  const step = (2 * Math.PI) / LOOKS
+  const seen = Array.from({ length: LOOKS }, (_, i) => deep(i * step))
+  if (seen.some((d) => d <= SLIVER)) return false
+  return seen.every((d, i) => d > seen.at(i - 1)! || d > seen[(i + 1) % LOOKS]! || least(deep, (i - 1) * step, (i + 1) * step, 1e-5) > SLIVER)
+}
+
+/** One piece of something that's in the way. A thing raised by more than `from` and less than `to` would be inside it. */
+interface Block { of: string; from: () => number; to: number }
+
+const crosses = (a: Solid, b: Solid) => {
+  const [[p, q], [r, s]] = [boundsOf(a), boundsOf(b)]
+  return r[0] < q[0] && s[0] > p[0] && r[1] < q[1] && s[1] > p[1]
+}
+/** A hollow under the thing itself is taken as filled. */
+function blocks(o: Solid, others: readonly Solid[]): Block[] {
+  const pieces = piecesOf(o)
+  const all: Reach = (way) => pieces.reduce((far, reach) => Math.max(far, reach(way)), -Infinity)
+  return others.filter((other) => crosses(o, other)).flatMap((other) => piecesOf(other).filter((piece) => overlap(all, piece))
+    .map((piece) => ({ of: other.id, from: () => -clearance(piece, all), to: clearance(all, piece) })))
+}
+
+/** Where something ends up, and everything it's standing on. */
+interface Rest { thing: Thing; on: string[] }
+
+/** Lets go of a thing `up` metres above where it is. If it's inside something there, it goes on top of that first. */
+function rest(o: Thing, others: readonly Solid[], up: number): Rest {
+  const floor = -boundsOf(o)[0][2]
+  const near = blocks(o, others)
+  let by = Math.max(floor, up)
+  for (let inside; (inside = near.find((b) => by < b.to - NEAR && by > b.from() + NEAR));) by = inside.to
+  by = Math.max(floor, ...near.map((b) => b.to).filter((to) => to <= by + NEAR))
+  const on = [...(by - floor <= NEAR ? ['floor'] : []), ...near.filter((b) => Math.abs(b.to - by) <= NEAR).map((b) => b.of)]
+  return { thing: Math.abs(by) < 1e-6 ? o : { ...o, pos: [o.pos[0], o.pos[1], o.pos[2] + by] }, on }
+}
+
+/** The one thing a person changed. */
+export interface Moved {
+  id: string
+  /** Everything as it was before. */
+  was: TaskFile
+  /** What it has taken the place of, if it has. */
+  instead?: string
+}
+
+const isLoose = (o: Thing) => o.mass !== undefined
+const top = (o: Solid) => boundsOf(o)[1][2]
+/** Lowest first, to a tenth of a millimetre so that rounding can't change the order. */
+const upwards = (things: Thing[]) => things.map((o) => ({ o, level: Math.round(boundsOf(o)[0][2] / NEAR) })).sort((a, b) => a.level - b.level).map(({ o }) => o)
+
+/** Everything standing on a thing, and on those. */
+function carriedBy(base: Thing, task: TaskFile): Set<string> {
+  const held = new Map([[base.id, base]])
+  for (const o of upwards(task.objects.filter(isLoose))) {
+    if (!held.has(o.id) && blocks(o, [...held.values()]).some((b) => Math.abs(b.to) <= 2 * NEAR)) held.set(o.id, o)
+  }
+  held.delete(base.id)
+  return new Set(held.keys())
+}
+
+function restAll(task: TaskFile, robot: readonly Solid[], moved?: Moved): Map<string, Rest> {
+  const out = new Map<string, Rest>()
+  const down = task.objects.filter((o) => !isLoose(o))
+  const place = (o: Thing, up = 0) => {
+    const at = rest(o, [...robot, ...down], up)
+    down.push(at.thing)
+    out.set(o.id, at)
+  }
+  const was = moved?.was.objects.find((o) => o.id === (moved.instead ?? moved.id))
+  const now = task.objects.find((o) => o.id === moved?.id)
+  const carried = was ? carriedBy(was, moved!.was) : new Set<string>()
+  const loose = upwards(task.objects.filter(isLoose))
+  for (const o of loose) if (o !== now && !carried.has(o.id)) place(o)
+  if (now && isLoose(now)) {
+    // Something dragged goes on top of whatever it's dragged to, unless it was under that already.
+    const dragged = was?.id === now.id && (was.pos[0] !== now.pos[0] || was.pos[1] !== now.pos[1])
+    const onto = dragged ? down.filter((o) => crosses(now, o) && !(crosses(was, o) && boundsOf(o)[0][2] >= top(was) - NEAR)) : []
+    place(now, Math.max(0, ...onto.map((o) => top(o) - boundsOf(now)[0][2])))
+  }
+  // What it carries goes with it.
+  const by = was && now ? [now.pos[0] - was.pos[0], now.pos[1] - was.pos[1], top(out.get(now.id)?.thing ?? now) - top(was)] as const : [0, 0, 0] as const
+  for (const o of loose) if (carried.has(o.id)) place(by[0] || by[1] ? { ...o, pos: [o.pos[0] + by[0], o.pos[1] + by[1], o.pos[2]] } : o, Math.max(0, by[2]))
+  return out
+}
+
+/** Stands everything that can move on whatever is under it. Only what was changed, and what that holds up, should ever need it. */
+export function settle(task: TaskFile, robot: readonly Solid[], moved?: Moved): TaskFile {
+  const at = restAll(task, robot, moved)
+  const objects = task.objects.map((o) => at.get(o.id)?.thing ?? o)
+  return objects.every((o, i) => o === task.objects[i]) ? task : { ...task, objects }
+}
+
+/**
+ * `next` with everything stood up again, if each thing is still on what it was on in `task`. Null if something would have
+ * to climb onto something else, or fall off it. Things that start in the air stay as far up.
+ */
+export function shifted(task: TaskFile, next: TaskFile, robot: Assembly): TaskFile | null {
+  const [before, after] = [task, next].map((t) => restAll(t, robotAt(robot, t.start))) as [Map<string, Rest>, Map<string, Rest>]
+  const objects = next.objects.map((o, i) => {
+    const [a, b] = [before.get(o.id), after.get(o.id)]
+    if (!a || !b) return o
+    if (!b.on.some((id) => a.on.includes(id))) return null
+    const up = b.thing.pos[2] - o.pos[2] - (a.thing.pos[2] - task.objects[i]!.pos[2])
+    return Math.abs(up) < 1e-6 ? o : { ...o, pos: [o.pos[0], o.pos[1], o.pos[2] + up] as Vec3 }
+  })
+  return objects.every((o) => o !== null) ? { ...next, objects } : null
+}
+
+/** Every body of the robot where it starts, as things to keep clear of. */
+export function robotAt(robot: Assembly, start: TaskFile['start']): Solid[] {
+  const poses = new Map<string, Pose>()
+  return robot.bodies.flatMap(({ name, parent, pose, body }) => {
+    const at = parent ? compose(poses.get(parent)!, pose) : rootPose(robot, start)
+    poses.set(name, at)
+    const [shape, ...more] = body.shapes.filter((s) => s.collide)
+    return shape ? [{ id: name, shape, more, ...at }] : []
+  })
+}

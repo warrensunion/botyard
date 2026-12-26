@@ -177,7 +177,7 @@ describe('what a sketch encloses', () => {
 
 it('works out what can move in the biggest sketch there can be, without the page stopping', () => {
   // Every point is tied to others all over the sketch, which is the slowest kind.
-  const n = 300
+  const n = 120
   const at = (i: number): Point => [(i * 37) % 200, (i * 91) % 170]
   const points = Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, at(i)]))
   const rules = Array.from({ length: n }, (_, i): Rule => {
@@ -189,4 +189,19 @@ it('works out what can move in the biggest sketch there can be, without the page
   const { user, system } = process.cpuUsage(start)
   expect(free).toBeGreaterThan(n - 1)
   expect((user + system) / 1e6).toBeLessThan(2)
+})
+
+it('drags a point of the longest chain there can be without the page freezing', () => {
+  // Every line has a length, so moving one point moves them all.
+  const n = 120
+  const at = (i: number): Point => [i, i % 2 ? 2 : 0]
+  const points = Object.fromEntries(Array.from({ length: n + 1 }, (_, i) => [`p${i}`, at(i)]))
+  const curves = Array.from({ length: n }, (_, i) => ({ type: 'line' as const, id: `l${i}`, a: `p${i}`, b: `p${i + 1}` }))
+  const rules = curves.map(({ a, b }, i): Rule => ({ type: 'distance', id: `r${i}`, a, b, along: null, value: Math.hypot(1, 2) }))
+  const s = Sketch.parse({ points, curves, rules })
+  const start = process.cpuUsage()
+  const out = solver.solve(s, [{ point: 'p60', to: [60.5, 0.5] }])
+  const { user, system } = process.cpuUsage(start)
+  expect(out.ok && out.sketch.points.p60).toEqual([60.5, 0.5])
+  expect((user + system) / 1e6).toBeLessThan(1.5)
 })

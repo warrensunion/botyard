@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PanelProps } from '../../app/panel.ts'
 import { Sure } from '../../app/Sure.tsx'
 import { Design } from './design.ts'
-import { forgetDesign, savedDesigns, unclashed } from './saved.ts'
+import { forgetDesign, ownCopy, savedDesigns } from './saved.ts'
 import { STARTS } from './starts.ts'
 import type { Used } from './Using.tsx'
 import { Workshop } from './Workshop.tsx'
@@ -17,13 +17,19 @@ export default function ShapesPanel({ bench, space, onSpace }: PanelProps) {
   /** Where each design went on the robot, for when it's opened again. */
   const uses = useRef(new Map<string, Used>())
   useEffect(() => onSpace(open !== null), [onSpace, open])
+  useEffect(() => {
+    // Another tab saved something.
+    const refresh = () => setSaved(savedDesigns())
+    addEventListener('storage', refresh)
+    return () => removeEventListener('storage', refresh)
+  }, [])
 
   const begin = (design: Design) => {
     setProblem(null)
     setOpen(design)
   }
   /** Made from something, so a second bracket doesn't replace the first, or a friend's design one of yours. */
-  const copy = (design: Design) => begin(unclashed(design, saved))
+  const copy = (design: Design) => begin(ownCopy(design))
   const read = async (file: File) => {
     const design = Design.safeParse(file.size > BIGGEST ? null : await file.text().then(JSON.parse).catch(() => null))
     if (design.success) copy(design.data)

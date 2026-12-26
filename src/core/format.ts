@@ -227,6 +227,8 @@ export const TaskFile = z.strictObject({
     material: Material.optional(),
     /** More shapes on the same object, such as the walls of a bin. */
     more: z.array(Shape).default([]),
+    /** The object the task was written for, if a person has put this in its place. */
+    insteadOf: Id.optional(),
   })),
   start: z.strictObject({ pos: Vec3, yaw: z.number().default(0) }),
   /** Random change per seed, so one lucky run doesn't count. */

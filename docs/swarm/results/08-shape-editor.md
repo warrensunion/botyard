@@ -20,6 +20,7 @@ Tests: `npx vitest run tests/editor tests/world tests/arm/fingers.test.ts tests/
 - **Use it:** pick a material, put it on the robot, or save it as STL, STEP or a design to open again.
 - **World:** add boxes, balls, cylinders, ramps or your own parts, drag them about, and swap one for the thing the robot has to pick up.
   They rest on whatever is under them, so a ball can start on a ramp. It rolls down at 5/7 of g sin θ, as a solid ball should.
+- **Your changes stay** while you look at another example, until the page is reloaded. **Start over** undoes them.
 
 ## The can
 
@@ -42,9 +43,23 @@ So the notch isn't the only thing that helps: these fingers also open wider. The
 | Two gears at the right ratio within 0.5% | Within 0.5%, over any quarter of a tooth |
 | A saved design gives the same solid to 9 digits | It does |
 | Dragging in a sketch of 30 rules, over 30 updates a second | 0.8 ms of processor time a move with 34 rules, where 33 ms is allowed. Drawing the page isn't in that, and the frame rate wasn't measured |
+| The biggest sketch allowed: 120 lines, 120 rules | Up to 0.22 s a move in the browser when every line has a length |
 | A bracket with two holes | About 15 clicks and one or two typed numbers from nothing. Two clicks with the ready-made one |
 
 The computer was 75 to 97% busy with other projects.
 
 The clicks, from nothing: Shapes, Nothing yet, Drawing, Standing facing you, seven for the outline, Done, type how far to pull it, click a
 face, Drill here, click again for the second hole. **We counted these ourselves.** Nobody new to it has tried.
+
+## What the reviews found
+
+An agent that didn't write the code used the app twice and found 21 faults: designs that could be lost, files that froze or blanked the page,
+things starting inside each other, and one part breaking another example's robot. All are fixed but one: the task's sentence still says "soup
+can" after you swap the can, with a line under it saying what's there instead. Each fix that could be tested outside the page has a test.
+
+## Not there, or not checked
+
+- Imported parts, and where your parts go on a robot, are gone when the page is reloaded. Designs are kept.
+- A thing that's hollow underneath, such as an arch, is taken as filled when it's put down over something.
+- A new part put on the robot can start inside something in the world.
+- Not checked: frame rate, touch screens, two tabs changing one design at once.

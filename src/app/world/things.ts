@@ -1,8 +1,9 @@
 // What can be done to the things in a task's world. A thing's `pos` is its centre of mass, or for a ramp the middle of its base.
 import { idFrom, MATERIALS } from '../../cad/looks.ts'
+import { boundsOf, stand } from '../../core/bounds.ts'
 import type { PartFile, TaskFile, Vec3 } from '../../core/format.ts'
 import { DENSITY } from '../../core/materials.ts'
-import { aboutZ, compose, quatMul, rotate } from '../../core/math.ts'
+import { aboutZ, quatMul } from '../../core/math.ts'
 import { volume } from '../../physics/mjcf.ts'
 
 export type Thing = TaskFile['objects'][number]
@@ -29,31 +30,6 @@ export function sizeOf({ shape: s }: Thing): Vec3 {
     case 'sphere': return [2 * s.radius, 2 * s.radius, 2 * s.radius]
     case 'mesh': return [0, 1, 2].map((a) => Math.max(...s.hulls.flat().map((p) => p[a]!)) - Math.min(...s.hulls.flat().map((p) => p[a]!))) as Vec3
   }
-}
-
-/** The lowest and highest corners of the box it takes up in the world. */
-export function boundsOf(o: Thing): [Vec3, Vec3] {
-  const low: Vec3 = [Infinity, Infinity, Infinity]
-  const high: Vec3 = [-Infinity, -Infinity, -Infinity]
-  for (const s of [o.shape, ...o.more]) {
-    const at = compose(o, s)
-    const reach = (p: Vec3, by: Vec3) => [0, 1, 2].forEach((a) => {
-      low[a] = Math.min(low[a]!, p[a]! - by[a]!)
-      high[a] = Math.max(high[a]!, p[a]! + by[a]!)
-    })
-    const [x, y, z] = [rotate(at.quat, [1, 0, 0]), rotate(at.quat, [0, 1, 0]), rotate(at.quat, [0, 0, 1])]
-    const each = (f: (a: number) => number) => [f(0), f(1), f(2)] as Vec3
-    if (s.type === 'mesh') for (const p of s.hulls.flat()) reach(compose(at, { pos: p, quat: [1, 0, 0, 0] }).pos, [0, 0, 0])
-    else if (s.type === 'sphere') reach(at.pos, each(() => s.radius))
-    else if (s.type === 'box') reach(at.pos, each((a) => (Math.abs(x[a]!) * s.size[0] + Math.abs(y[a]!) * s.size[1] + Math.abs(z[a]!) * s.size[2]) / 2))
-    else reach(at.pos, each((a) => (Math.abs(z[a]!) * s.length) / 2 + s.radius * Math.sqrt(Math.max(0, 1 - z[a]! ** 2))))
-  }
-  return [low, high]
-}
-
-/** Puts its lowest point on the floor, or this far above it. */
-export function stand(o: Thing, lift = 0): Thing {
-  return { ...o, pos: [o.pos[0], o.pos[1], o.pos[2] - boundsOf(o)[0][2] + lift] }
 }
 
 const names = (task: TaskFile) => ({ has: (id: string) => id === 'floor' || task.objects.some((o) => o.id === id) })
@@ -157,17 +133,13 @@ export function rename(task: TaskFile, id: string, name: string): TaskFile {
   return point({ ...task, objects: task.objects.map((o) => (o.id === id ? { ...o, id: to } : o)) }, id, to)
 }
 
-/** Uses one thing in place of another: same spot, same goals. */
+/** Uses one thing in place of another: same spot, same height, same goals. */
 export function swap(task: TaskFile, old: string, by: string): TaskFile {
   const [out, into] = [old, by].map((id) => task.objects.find((o) => o.id === id)!) as [Thing, Thing]
   const { [by]: _, ...vary } = task.vary?.objects ?? {}
-  const placed = { ...into, pos: [out.pos[0], out.pos[1], into.pos[2]] as Vec3 }
+  const placed = stand({ ...into, insteadOf: out.insteadOf ?? old, pos: [out.pos[0], out.pos[1], 0] }, boundsOf(out)[0][2])
   return point({ ...task, objects: task.objects.flatMap((o) => (o === out ? [placed] : o === into ? [] : [o])), ...(task.vary ? { vary: { ...task.vary, objects: vary } } : {}) }, old, by)
 }
 
-/** What the task was about as it came, and what it's about now, wherever those differ. */
-export function standIns(came: TaskFile, now: TaskFile): [string, string][] {
-  const about = (task: TaskFile) => task.goals.flatMap((g) => [...('object' in g ? [g.object] : []), ...('of' in g ? [g.of] : [])])
-  const [was, is] = [about(came), about(now)]
-  return [...new Map(was.map((id, i): [string, string] => [id, is[i]!]).filter(([a, b]) => a !== b))]
-}
+/** What the task was written about, and what's there in its place. */
+export const standIns = (task: TaskFile): [string, string][] => task.objects.flatMap((o) => (o.insteadOf && needed(task, o.id) ? [[o.insteadOf, o.id]] : []))

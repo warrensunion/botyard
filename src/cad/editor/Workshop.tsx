@@ -193,7 +193,7 @@ export function Workshop({ bench, first, uses, space, onSpace, onClose }: Props)
   }
 
   if (made) {
-    const used = uses.get(design.id) ?? { id: idFrom(design.name, bench.get().library), placed: { current: null } }
+    const used = uses.get(design.id) ?? { id: idFrom(design.name, bench.get().library), placed: new Map() }
     uses.set(design.id, used)
     return <Using bench={bench} design={design} part={made} job={job.current!} used={used} onBack={() => setMade(null)} />
   }

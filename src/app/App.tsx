@@ -108,7 +108,7 @@ const NONE: never[] = []
 
 function Goals({ state }: { state: State }) {
   const { goal, task } = state
-  const swapped = standIns(state.example.task, task).map(([was, is]) => `the ${is.replaceAll('-', ' ')} instead of the ${was.replaceAll('-', ' ')}`)
+  const swapped = standIns(task).map(([was, is]) => `the ${is.replaceAll('-', ' ')} instead of the ${was.replaceAll('-', ' ')}`)
   const verdict = goal?.outcome === 'passed' ? 'Done' : goal?.outcome === 'failed' ? 'Failed' : null
   return (
     <section className="card goals" aria-label="Task">

@@ -1,5 +1,5 @@
 // A finished shape: put it on the robot, or save it to print.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { BenchApi } from '../../app/panel.ts'
 import type { PartFile } from '../../core/format.ts'
 import { Facts } from '../import/Facts.tsx'
@@ -13,7 +13,7 @@ import type { EditorJob } from './job.ts'
 import { partFrom, standing } from './part.ts'
 
 /** What this design is called in the library, and where it went, so changing the shape changes the one on the robot. */
-export interface Used { id: string; placed: { current: Memory | null } }
+export interface Used { id: string; placed: Memory }
 interface Props { bench: BenchApi; design: Design; part: Imported; job: EditorJob; used: Used; onBack: () => void }
 
 export function Using({ bench, design, part, job, used, onBack }: Props) {
@@ -22,6 +22,7 @@ export function Using({ bench, design, part, job, used, onBack }: Props) {
   const [pieces, setPieces] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const { color, finish } = MATERIALS[design.material]
+  const { name: robot } = useSyncExternalStore(bench.subscribe, bench.get).robot
 
   useEffect(() => {
     const p = new Preview(host.current!)
@@ -33,10 +34,10 @@ export function Using({ bench, design, part, job, used, onBack }: Props) {
 
   const [file, twin] = useMemo(() => {
     const whole = partFrom(design, part, used.id)
-    // Whatever is on the robot is held by places marked on it before, so it keeps them.
+    // Whatever is on the robot is held by places marked on it before, so it keeps them. Every robot has its own.
     const marked = (p: PartFile): PartFile => ({ ...p, ports: bench.get().library.get(p.id)?.ports ?? [] })
     return [marked(makePart(whole)), marked(twinOf(whole))]
-  }, [bench, design, part, used])
+  }, [bench, design, part, used, robot])
   const features = useMemo(() => standing(part.features), [part])
   useEffect(() => bench.addPart(file, ...(bench.get().library.has(twin.id) ? [twin] : [])), [bench, file, twin])
 

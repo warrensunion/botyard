@@ -37,7 +37,7 @@ export function Pad({ sketch, behind, tool, guide, picked, loose, wrong, onPick,
   const [draft, setDraft] = useState<Spot[]>([])
   const [spot, setSpot] = useState<Spot | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const press = useRef<{ at: [number, number]; what: { point: string } | { circle: string } | 'view' | 'draw'; /** This press put down the start of a shape. */ began: boolean; moved: boolean; middle: Point } | null>(null)
+  const press = useRef<{ at: [number, number]; what: { point: string } | { circle: string } | 'view' | 'draw'; /** This press put down the start of a shape. */ began: boolean; moved: boolean; middle: Point; /** Where the last drag asked to go. */ to: string } | null>(null)
 
   useLayoutEffect(() => {
     const el = svg.current!
@@ -141,7 +141,7 @@ export function Pad({ sketch, behind, tool, guide, picked, loose, wrong, onPick,
     const curve = sketch.curves.find((c) => c.id === hit)
     const what = e.button !== 0 ? 'view' as const : tool !== 'move' ? 'draw' as const : hit && sketch.points[hit] ? { point: hit } : curve?.type === 'circle' ? { circle: curve.id } : 'view' as const
     const began = what === 'draw' && !draft.length
-    press.current = { at: [e.clientX, e.clientY], what, began, moved: false, middle }
+    press.current = { at: [e.clientX, e.clientY], what, began, moved: false, middle, to: '' }
     if (what === 'draw') setSpot(aim(e))
     if (began) setDraft([aim(e)])
   }
@@ -157,7 +157,12 @@ export function Pad({ sketch, behind, tool, guide, picked, loose, wrong, onPick,
     p.moved = true
     if (p.what === 'view') setLook({ scale, middle: [p.middle[0] - dx / scale, p.middle[1] + dy / scale] })
     else if (p.what === 'draw') setSpot(aim(e))
-    else onDrag(pull(p.what, e), false)
+    else {
+      const pulled = pull(p.what, e)
+      const to = JSON.stringify(pulled)
+      if (to !== p.to) onDrag(pulled, false)
+      p.to = to
+    }
   }
   const pull = (what: { point: string } | { circle: string }, e: { clientX: number; clientY: number }): Pulled => {
     const to = at(e).map((v) => Math.round(v / grid) * grid) as Point
