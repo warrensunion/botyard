@@ -88,7 +88,7 @@ The lanes, which the ten jobs divide up:
 4. **Bring your own part.** Drop in a STEP file, attach it to a robot, and it works.
 5. **Make your own part.** Design a gripper finger in the editor and use it to pick up something the standard one can't.
 6. **More parts.** Camera with vision tasks, belts and gear trains, repulsors, Pico and Raspberry Pi boards.
-7. **A public demo** with a few example robots, and a short video. My other project, `../innards`, exports machines it has reconstructed from video, so make those importable too.
+7. **A public demo** with a few example robots, and a short video. My other project, `../RepliCore`, exports machines it has reconstructed from video, so make those importable too.
 
 ## What counts as proof
 

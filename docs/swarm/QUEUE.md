@@ -36,5 +36,5 @@ then the rest.
 | Belts and gear trains | After 01 proves gears |
 | Camera, and tasks that need vision | 03 is done, so there's something to look at |
 | Pico and Raspberry Pi | The Pico emulator's timing needs real work first. See RESEARCH.md section 3 |
-| Machines from `../innards` | After 04, which reads the files they'd come in |
+| Machines from `../RepliCore` | After 04, which reads the files they'd come in |
 | A public demo | Needs the in-browser compiler and the licence notes in RESEARCH.md section 6 |
