@@ -138,6 +138,8 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
   botyard never sees CAD.
 - **Without `hulls`, `makePart` makes one lump with every hollow filled in.** A notch, hole or gear tooth only exists if you pass convex
   pieces that leave it open. `piecesOf` in `src/cad/pieces.ts` makes those: 32 at most, and it says how far out they are.
+- An opening that shuts looks fine on screen, so `piecesOf` measures for it (`src/cad/intrusion.ts`) and gives the width as `blocked`.
+  Small round holes it fills on purpose are in `filled`. Show both to the person.
 - `featuresOf` in `src/cad/features.ts` finds flat faces and round holes from triangles alone, so every kind of file works the same.
 - Import is `openFile`, then `finish` once the units are known, in `src/cad/import/import.ts`. A new worker runs them for each file and is
   stopped after, because these files are untrusted and the kernel never gives memory back.
