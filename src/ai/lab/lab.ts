@@ -161,7 +161,7 @@ export class Lab implements ToolRunner {
     const refused = this.seal.problem()
     if (this.save) {
       const { id, goals, events, serial } = run
-      const saved = { format: 'botyard.run/1', id, robot: this.setup.robotFile, task: this.setup.taskFile, seed, seconds: run.seconds, commit: this.seal.commit, hashes: this.seal.hashes, scored: !refused, ...goals, events, serial, firmware: Object.fromEntries(programs.map(([board, { source, hex }]) => [board, { source, hex }])) }
+      const saved = { format: 'roborig.run/1', id, robot: this.setup.robotFile, task: this.setup.taskFile, seed, seconds: run.seconds, commit: this.seal.commit, hashes: this.seal.hashes, scored: !refused, ...goals, events, serial, firmware: Object.fromEntries(programs.map(([board, { source, hex }]) => [board, { source, hex }])) }
       writeFileSync(join(this.save, `${id}.json`), JSON.stringify(saved, null, 1))
     }
     return yes(this.report(run, refused))

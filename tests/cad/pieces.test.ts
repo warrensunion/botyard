@@ -80,11 +80,11 @@ async function dropPeg(collision: Imported, diameter: number): Promise<number> {
   const part: PartFile = makePart({ id: 'plate', name: 'Plate', material: 'steel', mass: collision.mass, surface: collision.surface, hulls: collision.collision.hulls, simple: collision.collision.simple })
   const pos: Vec3 = [0, 0, 0.034]
   const task = TaskFile.parse({
-    format: 'botyard.task/1', id: 'peg', title: 'Peg', ask: 'Fall', start: { pos: [0, 0, 0] }, timeLimit: 10, goals: [{ type: 'moved', atLeast: 100 }],
+    format: 'roborig.task/1', id: 'peg', title: 'Peg', ask: 'Fall', start: { pos: [0, 0, 0] }, timeLimit: 10, goals: [{ type: 'moved', atLeast: 100 }],
     objects: [{ id: 'peg', shape: { type: 'cylinder', radius: diameter / 2000, length: 0.04 }, pos, mass: 0.006, material: 'wood' }],
   })
   const sim = await Simulation.create({
-    robot: { format: 'botyard.robot/1', name: 'Plate', root: 'plate', parts: { plate: { part: 'plate' } }, mounts: [], wires: [], firmware: {} },
+    robot: { format: 'roborig.robot/1', name: 'Plate', root: 'plate', parts: { plate: { part: 'plate' } }, mounts: [], wires: [], firmware: {} },
     task, library: new Map([['plate', part]]), programs: {}, seed: 0,
   })
   sim.run(1)

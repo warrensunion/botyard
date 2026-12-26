@@ -6,13 +6,13 @@ import { McpClient } from '../src/ai/mcp/client.ts'
 const [script, manner, ...args] = process.argv.slice(2)
 const after = (flag: string) => args[args.indexOf(flag) + 1]!
 const say = (line: object) => console.log(JSON.stringify(line))
-const { command, args: serverArgs } = JSON.parse(readFileSync(after('--mcp-config'), 'utf8')).mcpServers.botyard as { command: string; args: string[] }
+const { command, args: serverArgs } = JSON.parse(readFileSync(after('--mcp-config'), 'utf8')).mcpServers.roborig as { command: string; args: string[] }
 const client = await McpClient.start(command, serverArgs)
-const tools = manner === 'no-server' ? [] : (await client.tools()).map((t) => `mcp__botyard__${t.name}`)
+const tools = manner === 'no-server' ? [] : (await client.tools()).map((t) => `mcp__roborig__${t.name}`)
 if (manner === 'extra-tool') tools.push('Bash')
 
 console.log('A line that is not JSON, which has to be ignored.')
-if (manner !== 'silent') say({ type: 'system', subtype: 'init', tools, mcp_servers: [{ name: 'botyard', status: manner === 'no-server' ? 'failed' : 'connected' }], apiKeySource: manner === 'api-key' ? 'ANTHROPIC_API_KEY' : 'none' })
+if (manner !== 'silent') say({ type: 'system', subtype: 'init', tools, mcp_servers: [{ name: 'roborig', status: manner === 'no-server' ? 'failed' : 'connected' }], apiKeySource: manner === 'api-key' ? 'ANTHROPIC_API_KEY' : 'none' })
 // Gives whoever started this a moment to object, as a real first answer from the model would.
 await new Promise((done) => setTimeout(done, 300))
 let turns = 0
@@ -22,7 +22,7 @@ for (const [i, step] of (JSON.parse(readFileSync(script!, 'utf8')) as { say?: st
     say({ type: 'assistant', message: { content: [{ type: 'text', text: step.say }] } })
     continue
   }
-  say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: `t${i}`, name: `mcp__botyard__${step.tool}`, input: step.input }] } })
+  say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: `t${i}`, name: `mcp__roborig__${step.tool}`, input: step.input }] } })
   const reply = await client.call(step.tool!, step.input)
   say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: `t${i}`, is_error: reply.isError, content: reply.content }] } })
 }

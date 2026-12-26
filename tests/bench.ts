@@ -10,7 +10,7 @@ const est = (value: number) => ({ value, source: 'estimate', note: 'Test equipme
 const UP = [1, 0, 0, 0]
 
 const block = PartFile.parse({
-  format: 'botyard.part/1', id: 'bench', name: 'Bench', category: 'structure', summary: 'Holds things still', sources: {},
+  format: 'roborig.part/1', id: 'bench', name: 'Bench', category: 'structure', summary: 'Holds things still', sources: {},
   bodies: [{ id: 'block', mass: est(500), shapes: [{ type: 'box', size: [0.4, 0.4, 0.2], pos: [0, 0, 0.1] }] }],
   // The motor hangs over the edge, so its shaft turns freely.
   ports: [
@@ -22,7 +22,7 @@ const block = PartFile.parse({
 })
 
 export const supplyOf = (volts: number, ohms = 1e-4) => PartFile.parse({
-  format: 'botyard.part/1', id: 'supply', name: 'Lab supply', category: 'power', summary: 'Steady voltage', sources: {},
+  format: 'roborig.part/1', id: 'supply', name: 'Lab supply', category: 'power', summary: 'Steady voltage', sources: {},
   bodies: [{ id: 'box', mass: est(1), shapes: [{ type: 'box', size: [0.05, 0.05, 0.05], pos: [0, 0, 0.025] }] }],
   ports: [{ id: 'base', body: 'box', kind: 'flat', pos: [0, 0, 0], quat: [0, 1, 0, 0] }],
   pins: [{ id: '+', kind: 'power' }, { id: '-', kind: 'power' }],
@@ -33,13 +33,13 @@ const RADIUS = 0.04
 export const FLYWHEEL_INERTIA = 1
 /** So heavy that a small motor barely moves it: as good as a clamp, but its slow speed-up shows the real torque. */
 const flywheel = PartFile.parse({
-  format: 'botyard.part/1', id: 'flywheel', name: 'Flywheel', category: 'wheel', summary: 'Heavy disc', sources: {},
+  format: 'roborig.part/1', id: 'flywheel', name: 'Flywheel', category: 'wheel', summary: 'Heavy disc', sources: {},
   bodies: [{ id: 'disc', mass: est(20), com: [0, 0, 0], inertia: [FLYWHEEL_INERTIA, FLYWHEEL_INERTIA, FLYWHEEL_INERTIA], shapes: [{ type: 'cylinder', radius: RADIUS, length: 0.01, collide: false }] }],
   ports: [{ id: 'hub', body: 'disc', kind: 'tt-shaft', pos: [0, 0, 0], quat: UP }],
 })
 
 export const emptyRoom = TaskFile.parse({
-  format: 'botyard.task/1', id: 'empty', title: 'Empty room', ask: 'Nothing', objects: [],
+  format: 'roborig.task/1', id: 'empty', title: 'Empty room', ask: 'Nothing', objects: [],
   start: { pos: [0, 0, 0], yaw: 0 }, timeLimit: 60, goals: [{ type: 'moved', atLeast: 100 }],
 })
 
@@ -51,7 +51,7 @@ type Rig = { parts: Record<string, string>; mounts: [string, string][]; wires: [
 
 export function rig({ parts, mounts, wires, firmware, extra = [], task = emptyRoom, seed = 0 }: Rig): Promise<Simulation> {
   const robot = RobotFile.parse({
-    format: 'botyard.robot/1', name: 'Rig', root: 'bench',
+    format: 'roborig.robot/1', name: 'Rig', root: 'bench',
     parts: Object.fromEntries(Object.entries({ bench: 'bench', ...parts }).map(([id, part]) => [id, { part }])),
     mounts: mounts.map(([port, to]) => ({ port, to })),
     wires: wires.map(([from, to]) => ({ from, to })),

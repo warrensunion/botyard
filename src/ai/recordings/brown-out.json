@@ -1,5 +1,5 @@
 {
- "format": "botyard.recording/1",
+ "format": "roborig.recording/1",
  "title": "Stop the Uno resetting",
  "ask": "My robot's Uno keeps resetting. Make it stop, and get it driving.",
  "example": "brown-out",

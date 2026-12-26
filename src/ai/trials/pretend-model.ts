@@ -31,10 +31,10 @@ export async function pretendModel(events: readonly ChatEvent[]): Promise<{ url:
       if (req.method !== 'POST' || !req.url?.startsWith('/v1/messages')) return void res.writeHead(404).end('{}')
       if (req.url.includes('count_tokens')) return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"input_tokens":1000}')
       const given = JSON.parse(body) as { model: string; stream?: boolean; system?: unknown; tools?: { name: string }[]; messages: unknown[] }
-      const main = given.tools?.some((t) => t.name.startsWith('mcp__botyard__')) ?? false
+      const main = given.tools?.some((t) => t.name.startsWith('mcp__roborig__')) ?? false
       asked.push({ system: JSON.stringify(given.system ?? '').length, tools: (given.tools ?? []).map((t) => t.name), toolChars: JSON.stringify(given.tools ?? []).length, messages: JSON.stringify(given.messages).length, model: given.model, text: body })
       const said = main ? (script[next++] ?? [{ type: 'text' as const, text: 'Done.' }]) : [{ type: 'text' as const, text: 'ok' }]
-      const content = said.map((e) => (e.type === 'tool' ? { type: 'tool_use', id: `toolu_${next}_${e.id}`, name: `mcp__botyard__${e.name}`, input: e.input } : { type: 'text', text: (e as { text: string }).text }))
+      const content = said.map((e) => (e.type === 'tool' ? { type: 'tool_use', id: `toolu_${next}_${e.id}`, name: `mcp__roborig__${e.name}`, input: e.input } : { type: 'text', text: (e as { text: string }).text }))
       const stop_reason = said.some((e) => e.type === 'tool') ? 'tool_use' : 'end_turn'
       const usage = { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
       const message = { id: `msg_${asked.length}`, type: 'message', role: 'assistant', model: given.model, stop_sequence: null, usage }

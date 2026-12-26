@@ -158,7 +158,7 @@ export default function ImportPanel({ bench }: PanelProps) {
       bench.addPart(file)
     } catch (e) {
       console.error(e)
-      return setProblem('botyard couldn’t make a part out of this one. Try exporting it again with less detail')
+      return setProblem('RoboRig couldn’t make a part out of this one. Try exporting it again with less detail')
     }
     setMine((all) => [...all, { file, from: stage.part, made }])
     stop()

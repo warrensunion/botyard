@@ -16,7 +16,7 @@ function unique<T>(entries: (readonly [string, T])[]): Map<string, T> {
   return out
 }
 
-/** Every part botyard ships, checked against the part format as it loads. */
+/** Every part RoboRig ships, checked against the part format as it loads. */
 export const LIBRARY: PartLibrary = unique(SETS.flatMap((s) => s.parts).map((raw) => {
   const part = PartFile.parse(raw)
   return [part.id, part] as const

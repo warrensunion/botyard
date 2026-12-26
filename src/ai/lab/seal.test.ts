@@ -67,7 +67,7 @@ describe('scoring', () => {
   })
 
   it('refuses outside a git checkout', () => {
-    const empty = mkdtempSync(join(tmpdir(), 'botyard-empty-'))
+    const empty = mkdtempSync(join(tmpdir(), 'roborig-empty-'))
     expect(sealFiles(empty, files).problem()).toContain("isn't a git checkout")
     rmSync(empty, { recursive: true })
   })

@@ -75,7 +75,7 @@ void loop() {}
     ['a name with assembly in it', (file) => `static void w() __attribute__((weakref("main\\n.text\\n.global taken\\ntaken:\\n.incbin \\"${file}\\"\\n.balign 2\\n")));\n${TAKE.replace('Serial.begin', 'if (w) Serial.begin')}`],
     ['a file the assembler reads aloud in its errors', (file) => `static void w() __attribute__((weakref("main\\n.include \\"${file}\\"\\n")));\nvoid setup() { if (w) Serial.begin(9600); }\nvoid loop() {}\n`],
   ])('will not read them through %s', { timeout: 60_000 }, async (_name, sketch) => {
-    const folder = mkdtempSync(join(tmpdir(), 'botyard-secret-'))
+    const folder = mkdtempSync(join(tmpdir(), 'roborig-secret-'))
     try {
       const file = join(folder, 'secret.txt').replaceAll('\\', '/')
       writeFileSync(file, 'SECRET-e4c1\n')

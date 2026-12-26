@@ -14,7 +14,7 @@ export class ImportJob {
       if (data.type === 'failed') w?.reject(new Error(data.message))
       else w?.resolve(data)
     }
-    this.worker.onerror = () => this.waiting?.reject(new Error('The part of botyard that reads files stopped. Reload the page and try again, or export the file with less detail'))
+    this.worker.onerror = () => this.waiting?.reject(new Error('The part of RoboRig that reads files stopped. Reload the page and try again, or export the file with less detail'))
   }
 
   private ask(message: ToImporter, transfer: Transferable[] = []): Promise<FromImporter> {

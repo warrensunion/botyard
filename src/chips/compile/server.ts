@@ -54,7 +54,7 @@ const handler: Connect.NextHandleFunction = async (req, res, next) => {
 }
 
 export const compileServer = (): Plugin => ({
-  name: 'botyard-compile',
+  name: 'roborig-compile',
   configureServer: (server) => void server.middlewares.use(handler),
   configurePreviewServer: (server) => void server.middlewares.use(handler),
 })

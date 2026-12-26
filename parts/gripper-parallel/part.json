@@ -1,5 +1,5 @@
 {
-  "format": "botyard.part/1",
+  "format": "roborig.part/1",
   "id": "gripper-parallel",
   "name": "Parallel gripper",
   "category": "gripper",

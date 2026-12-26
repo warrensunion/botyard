@@ -1,5 +1,5 @@
 {
-  "format": "botyard.robot/1",
+  "format": "roborig.robot/1",
   "name": "Wall stopper",
   "notes": "Two driven wheels at the front, a ball caster at the back, and a distance sensor looking ahead.",
   "root": "chassis",

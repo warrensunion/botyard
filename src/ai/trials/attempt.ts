@@ -8,7 +8,7 @@ import type { ChatEvent } from '../chat/model.ts'
 import { REPO } from '../lab/setup.ts'
 import { TOOLS, type ToolName } from '../tools.ts'
 
-const PREFIX = 'mcp__botyard__'
+const PREFIX = 'mcp__roborig__'
 const OURS: ReadonlySet<string> = new Set(Object.keys(TOOLS).map((name) => PREFIX + name))
 /** Where the login can come from. Anything else means a bill, not a plan. */
 const PLAN = ['none', 'oauth']
@@ -84,7 +84,7 @@ export function badStart(line: Line, pretend: boolean): string | null {
   const extra = (line.tools ?? []).filter((name) => !OURS.has(name))
   if (extra.length) return `Claude started with tools it shouldn't have: ${extra.join(', ')}`
   const missing = [...OURS].filter((name) => !line.tools?.includes(name))
-  if (missing.length) return `Claude started without our tools: ${missing.join(', ')}. The server is ${line.mcp_servers?.find((s) => s.name === 'botyard')?.status ?? 'missing'}`
+  if (missing.length) return `Claude started without our tools: ${missing.join(', ')}. The server is ${line.mcp_servers?.find((s) => s.name === 'roborig')?.status ?? 'missing'}`
   if (!pretend && !PLAN.includes(line.apiKeySource ?? '')) return line.apiKeySource ? `Claude would bill an API key (${line.apiKeySource}) and not use the plan` : "Claude didn't say whether it would bill an API key"
   return null
 }
@@ -104,13 +104,13 @@ export function chatEvents(line: Line): ChatEvent[] {
 
 export async function attempt(options: AttemptOptions): Promise<Attempt> {
   // An empty folder, so there is no project, sketch or note lying around to read.
-  const empty = mkdtempSync(join(tmpdir(), 'botyard-try-'))
-  const home = mkdtempSync(join(tmpdir(), 'botyard-home-'))
+  const empty = mkdtempSync(join(tmpdir(), 'roborig-try-'))
+  const home = mkdtempSync(join(tmpdir(), 'roborig-home-'))
   // Claude runs somewhere else, so this has to be the whole path.
   const folder = resolve(options.folder)
   mkdirSync(folder, { recursive: true })
   const config = join(folder, 'mcp.json')
-  writeFileSync(config, JSON.stringify({ mcpServers: { botyard: { command: process.execPath, args: [join(REPO, 'src/ai/mcp/server.ts'), options.robot, '--blank', '--save', join(folder, 'session')] } } }, null, 2))
+  writeFileSync(config, JSON.stringify({ mcpServers: { roborig: { command: process.execPath, args: [join(REPO, 'src/ai/mcp/server.ts'), options.robot, '--blank', '--save', join(folder, 'session')] } } }, null, 2))
 
   const [program, ...before] = options.claude
   const out: Attempt = { events: [], turns: 0, usage: {}, listPrice: 0, spoiled: 'Claude ended without a result' }

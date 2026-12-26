@@ -219,7 +219,7 @@ describe.runIf(haveToolchain)('when something goes wrong on the robot', () => {
 describe.runIf(haveToolchain)('with the real check on the files', () => {
   it('runs but never scores when the task was changed, and saves what it did', async () => {
     const copy = checkout()
-    const save = mkdtempSync(join(tmpdir(), 'botyard-runs-'))
+    const save = mkdtempSync(join(tmpdir(), 'roborig-runs-'))
     try {
       const file = join(copy.root, 'tasks/stop-before-wall.json')
       writeFileSync(file, readFileSync(file, 'utf8').replace('"atLeast": 0.6', '"atLeast": 0.0'))

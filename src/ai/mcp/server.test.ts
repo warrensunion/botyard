@@ -10,7 +10,7 @@ import { McpClient } from './client.ts'
 let folder: string
 let client: McpClient
 beforeAll(async () => {
-  folder = mkdtempSync(join(tmpdir(), 'botyard-mcp-'))
+  folder = mkdtempSync(join(tmpdir(), 'roborig-mcp-'))
   // Started from another folder, as Claude Code will when it tries the job with nothing else to look at.
   client = await McpClient.start('node', [join(REPO, 'src/ai/mcp/server.ts'), 'examples/wall-stopper', '--blank', '--save', join(folder, 'session')], { cwd: folder })
 }, 60_000)
@@ -62,7 +62,7 @@ describe('the MCP server', () => {
 })
 
 it('is what .mcp.json starts', () => {
-  const { command, args } = JSON.parse(readFileSync('.mcp.json', 'utf8')).mcpServers.botyard as { command: string; args: string[] }
+  const { command, args } = JSON.parse(readFileSync('.mcp.json', 'utf8')).mcpServers.roborig as { command: string; args: string[] }
   expect(command).toBe('node')
   expect(existsSync(args[0]!.replace('${CLAUDE_PROJECT_DIR:-.}', '.'))).toBe(true)
 })

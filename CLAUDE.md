@@ -1,4 +1,4 @@
-# botyard
+# RoboRig
 
 A browser sandbox for building robots from real components. An AI writes the firmware, and it runs on an emulated chip wired to a physics simulation.
 

@@ -1,4 +1,4 @@
-# botyard: kickoff
+# RoboRig: kickoff
 
 You're the lead session for this repo. Read this to the end, then start. I'm on winter break and will be prompting most days, so plan for a couple of weeks of hard building, not a weekend demo.
 
@@ -65,7 +65,7 @@ Use workflows and parallel sessions for this project. You have my OK for both.
 1. **Research (done, in `docs/RESEARCH.md`).** Run a workflow of up to 10 agents, each on a different question: what existing tools do well and badly, MuJoCo in the browser, chip emulation speed, motor and gear models, grip contact, OpenCascade options and licences, constraint solving for sketches, collision shapes from CAD, AI tool design. Have a second pass check the claims you'll rely on against the actual sources. Write it up in `docs/RESEARCH.md`.
 2. **Spec (done).** Write `docs/SPEC.md` with the interfaces between lanes: the part format, the robot file, the message protocol between chip, circuit and physics, units, folder ownership, and how each lane is tested. The part format matters most, because everything depends on it. Commit it to main, because every lane branches from there.
 3. **Thin slice (done).** Build milestone 1 yourself in this session. It shakes out the interfaces before several sessions depend on them.
-4. **Swarm.** The lanes are split into ten jobs in `docs/swarm/`, one file each. Run one session per job, titled "Botyard 01: Physics" and so on, each in its own worktree and touching only the files its job lists. `docs/swarm/RULES.md` is what every session follows, and `docs/swarm/QUEUE.md` says what's running. There's no fixed number at once. Before starting each job, check that at least 4 GB is free under the commit limit and the CPU isn't pinned, then start the next as others finish. If a job needs an interface changed, it asks the lead, who changes it on main.
+4. **Swarm.** The lanes are split into ten jobs in `docs/swarm/`, one file each. Run one session per job, titled "RoboRig 01: Physics" and so on, each in its own worktree and touching only the files its job lists. `docs/swarm/RULES.md` is what every session follows, and `docs/swarm/QUEUE.md` says what's running. There's no fixed number at once. Before starting each job, check that at least 4 GB is free under the commit limit and the CPU isn't pinned, then start the next as others finish. If a job needs an interface changed, it asks the lead, who changes it on main.
 5. **Review and merge.** When a job finishes, have an agent that didn't write the code review it, run its tests, and use the feature in the real app. Then merge it.
 6. **Status.** Keep `docs/STATUS.md` current: what works and how to see it, what's in progress, what's next, and open questions. I'll often open a fresh session and say "read docs/STATUS.md and continue".
 

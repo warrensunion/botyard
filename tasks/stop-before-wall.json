@@ -1,5 +1,5 @@
 {
-  "format": "botyard.task/1",
+  "format": "roborig.task/1",
   "id": "stop-before-wall",
   "title": "Stop before the wall",
   "ask": "Drive forward and stop before you hit the wall.",

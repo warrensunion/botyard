@@ -56,7 +56,7 @@ opening is measured against the real part. In its last round none of 180 random 
   all plates with a drilled post. The app says how wide the widest is.
 - A round hole becomes flats that just touch the circle, so what fits still fits. A peg up to 1 mm too wide sits about half a
   millimetre into the hole, not flat on top. A bore that's open to the edge, like a clamp, comes out up to 0.9 mm tight.
-- Parts are gone when the page is reloaded. Nothing in botyard saves robots yet either.
+- Parts are gone when the page is reloaded. Nothing in RoboRig saves robots yet either.
 - A hole that opens onto a curved surface can't be clicked, and faces can't be chosen from the keyboard.
 - Weight assumes solid material. A 3D print with sparse infill weighs less.
 - Real 3D scans weren't tried, only made-up rough meshes. We didn't measure what more pieces cost in simulation speed.
