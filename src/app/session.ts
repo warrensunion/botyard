@@ -8,13 +8,15 @@ import type { GoalReport } from '../sim/goals.ts'
 import type { FromWorker, ToWorker } from '../sim/protocol.ts'
 import type { SimEvent } from '../sim/simulation.ts'
 import { EXAMPLES, type Example } from './examples.ts'
-import type { BenchApi, Build, Setup } from './panel.ts'
+import type { Arranging, BenchApi, Build, Setup } from './panel.ts'
 import { Traces } from './traces.ts'
 
 export interface State {
   example: Example
   robot: RobotFile
-  /** Parts the person made or imported. */
+  /** The example's own, until someone changes the world. */
+  task: TaskFile
+  /** Parts the person made or imported. One that's on this robot is as it was put there, with its places marked on it. */
   custom: PartFile[]
   /** Shipped parts and theirs. */
   library: PartLibrary
@@ -35,6 +37,9 @@ export interface State {
   traces: Traces
 }
 
+/** What a person can change about an example. */
+type Changes = Pick<State, 'robot' | 'task' | 'custom' | 'sketch' | 'uploaded' | 'build' | 'seed'> & { hex: string }
+
 export interface Loaded { robot: RobotFile; library: PartLibrary; task: TaskFile; bodies: string[]; poses: Float32Array }
 
 const SERIAL_KEEP = 20_000
@@ -42,7 +47,7 @@ const SERIAL_KEEP = 20_000
 const TEXT_MS = 100
 
 const starting = (example: Example): State => ({
-  example, robot: example.robot, custom: [], library: LIBRARY, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
+  example, robot: example.robot, task: example.task, custom: [], library: LIBRARY, seed: 0, rate: 1, sketch: example.sketch, uploaded: example.sketch, build: { state: 'shipped' },
   phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '', traces: new Traces([]),
 })
 
@@ -50,12 +55,22 @@ export class Session implements BenchApi {
   state: State
   onLoaded: ((loaded: Loaded) => void) | null = null
   onPoses: ((poses: Float32Array, traces: Traces) => void) | null = null
+  onArrange: ((arranging: Arranging | null) => void) | null = null
+  arranging: Arranging | null = null
   readonly drawHooks = new Set<() => void>()
 
   private readonly worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' })
   private readonly listeners = new Set<() => void>()
   private run = 0
   private hex: string
+  /** How each example was left, so looking at another doesn't lose anything. Reloading the page does. */
+  private readonly left = new Map<string, Changes>()
+  /** The newest of every part the person made, whichever example they made it in. */
+  private readonly made = new Map<string, PartFile>()
+  /** Goes up whenever something else goes on the bench. */
+  private bench = 0
+  /** How the last build went, for when one is dropped halfway. */
+  private before: Build = { state: 'shipped' }
   private loaded: Loaded | null = null
   private lastText = 0
   private uploading: Promise<Build> | null = null
@@ -91,8 +106,8 @@ export class Session implements BenchApi {
   private load(play: boolean): void {
     this.waiting = {}
     this.set({ phase: 'loading', error: null, playing: false, time: 0, speed: null, goal: null, events: [], serial: '' })
-    const { robot, custom, seed, example } = this.state
-    this.send({ type: 'load', run: ++this.run, robot, custom, task: example.task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
+    const { robot, custom, task, seed, example } = this.state
+    this.send({ type: 'load', run: ++this.run, robot, custom, task, programs: { [example.board]: parseHex(this.hex) }, seed, play })
   }
 
   /** Lets the 3D view catch up if it was created after the robot loaded. */
@@ -152,20 +167,41 @@ export class Session implements BenchApi {
     this.send({ type: 'rate', rate })
   }
 
-  setRobot(robot: RobotFile, part?: PartFile): void {
-    this.set({ robot, ...(part ? this.partsWith(part) : {}) })
+  setRobot(robot: RobotFile, ...parts: PartFile[]): void {
+    this.set({ robot, ...(parts.length ? this.partsWith(...parts) : {}) })
     this.load(false)
   }
 
-  private partsWith(part: PartFile): Pick<State, 'custom' | 'library'> {
-    const custom = [...this.state.custom.filter((p) => p.id !== part.id), part]
+  setTask(task: TaskFile): void {
+    this.set({ task })
+    this.load(false)
+  }
+
+  arrange(arranging: Arranging | null): void {
+    this.arranging = arranging
+    this.onArrange?.(arranging)
+  }
+
+  private partsWith(...parts: PartFile[]): Pick<State, 'custom' | 'library'> {
+    for (const p of parts) this.made.set(p.id, p)
+    const custom = [...this.state.custom.filter((p) => parts.every((q) => q.id !== p.id)), ...parts]
     return { custom, library: libraryWith(custom) }
   }
 
-  addPart(part: PartFile): void {
-    this.set(this.partsWith(part))
+  /** The newest of everything, but for parts on this robot, which stay as they were put on it. */
+  private partsOn(robot: RobotFile, own: PartFile[]): Pick<State, 'custom' | 'library'> {
+    const used = new Set(Object.values(robot.parts).map((p) => p.part))
+    const parts = new Map([...this.made, ...own.filter((p) => used.has(p.id)).map((p) => [p.id, p] as const)])
+    const custom = [...parts.values()]
+    return { custom, library: libraryWith(custom) }
+  }
+
+  addPart(...added: PartFile[]): void {
+    const parts = added.filter((p) => JSON.stringify(p) !== JSON.stringify(this.state.custom.find((q) => q.id === p.id)))
+    if (!parts.length) return
+    this.set(this.partsWith(...parts))
     // A part already on the robot has just changed shape.
-    if (Object.values(this.state.robot.parts).some((p) => p.part === part.id)) this.load(false)
+    if (Object.values(this.state.robot.parts).some((p) => parts.some((q) => q.id === p.part))) this.load(false)
   }
 
   /** Swaps one part for another with the same connections. */
@@ -175,25 +211,37 @@ export class Session implements BenchApi {
     this.load(playing)
   }
 
-  /** Clears the bench, keeping the person's own parts and speed. */
-  private place(example: Example): void {
-    this.hex = example.hex
-    const { rate, traces, custom, library } = this.state
-    this.set({ ...starting(example), rate, traces, custom, library })
+  /** Clears the bench, keeping the person's own parts and speed. A program still compiling was for what's there now, so it's dropped. */
+  private place(example: Example, { hex, ...changes }: Partial<Changes> = {}): void {
+    const { rate, traces, robot, task, custom, sketch, uploaded, build, seed } = this.state
+    this.left.set(this.state.example.id, { robot, task, custom, sketch, uploaded, build: build.state === 'building' ? this.before : build, seed, hex: this.hex })
+    this.bench++
+    this.uploading = null
+    this.hex = hex ?? example.hex
+    this.set({ ...starting(example), ...changes, rate, traces, ...this.partsOn(changes.robot ?? example.robot, changes.custom ?? []) })
     this.load(false)
   }
 
+  /** Whether anything about the example is different from how it came. */
+  get changed(): boolean {
+    const { example, robot, task, sketch } = this.state
+    return robot !== example.robot || task !== example.task || sketch !== example.sketch
+  }
+  startOver(): void {
+    this.place(this.state.example)
+  }
+
   open(setup: Setup): void {
-    this.place({ id: '', name: setup.robot.name, ...setup })
+    this.place({ id: '', name: setup.robot.name, ...setup }, { custom: this.state.custom })
   }
 
   choose(id: string): void {
     const example = EXAMPLES.find((e) => e.id === id)
-    if (!example) return
+    if (!example || example === this.state.example) return
     const url = new URL(location.href)
     url.searchParams.set('example', id)
     history.replaceState(null, '', url)
-    this.place(example)
+    this.place(example, this.left.get(id))
   }
 
   edit(sketch: string): void {
@@ -205,31 +253,47 @@ export class Session implements BenchApi {
   }
 
   upload(): Promise<Build> {
-    this.uploading ??= this.compile().then(() => this.state.build).finally(() => (this.uploading = null))
-    return this.uploading
+    if (this.uploading) return this.uploading
+    const mine = this.compile().finally(() => {
+      if (this.uploading === mine) this.uploading = null
+    })
+    return (this.uploading = mine)
   }
 
-  private async compile(): Promise<void> {
-    const { sketch, example } = this.state
+  private async compile(): Promise<Build> {
+    const { sketch, build: before } = this.state
+    const { bench } = this
+    this.before = before
     this.set({ build: { state: 'building' } })
-    const failed = (message: string, diagnostics: Diagnostic[] = []) => this.set({ build: { state: 'failed', message, diagnostics } })
-    try {
-      const response = await fetch('/api/compile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source: sketch }) })
-      if (this.state.example !== example) return
-      const isJson = response.headers.get('content-type')?.includes('application/json')
-      if (!isJson) return failed('There is no compiler here. Run RoboRig on your own computer to change the code.')
-      const result = await response.json()
-      if (!response.ok) return failed(result.error)
-      if (!result.ok) return failed(`${result.diagnostics.length === 1 ? 'One error' : `${result.diagnostics.length} errors`}. The robot still has the last program that worked.`, result.diagnostics)
-      this.hex = result.hex
-      this.set({ uploaded: sketch, build: { state: 'built', flashBytes: result.flashBytes, ramBytes: result.ramBytes } })
+    const { build, hex } = await compiled(sketch)
+    if (this.bench !== bench) return failed('Something else is on the bench now, so the program was dropped.').build
+    if (hex === undefined) this.set({ build })
+    else {
+      this.hex = hex
+      this.set({ build, uploaded: sketch })
       this.load(true)
-    } catch {
-      failed('Could not reach the compiler. Is the RoboRig server still running?')
     }
+    return build
   }
 
   dispose(): void {
     this.worker.terminate()
+  }
+}
+
+interface Compiled { build: Build; hex?: string }
+const failed = (message: string, diagnostics: Diagnostic[] = []): Compiled => ({ build: { state: 'failed', message, diagnostics } })
+
+async function compiled(source: string): Promise<Compiled> {
+  try {
+    const response = await fetch('/api/compile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ source }) })
+    const isJson = response.headers.get('content-type')?.includes('application/json')
+    if (!isJson) return failed('There is no compiler here. Run RoboRig on your own computer to change the code.')
+    const result = await response.json()
+    if (!response.ok) return failed(result.error)
+    if (!result.ok) return failed(`${result.diagnostics.length === 1 ? 'One error' : `${result.diagnostics.length} errors`}. The robot still has the last program that worked.`, result.diagnostics)
+    return { build: { state: 'built', flashBytes: result.flashBytes, ramBytes: result.ramBytes }, hex: result.hex }
+  } catch {
+    return failed('Could not reach the compiler. Is the RoboRig server still running?')
   }
 }

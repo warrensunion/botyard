@@ -4,7 +4,6 @@
 .import h2 { font-size: 15px; }
 .import-drop { display: grid; justify-items: center; gap: 8px; padding: 44px 24px; border: 1.5px dashed #a9b5b1; border-radius: 8px; background: #fff; text-align: center; overflow-wrap: anywhere; }
 .import-drop button { margin-top: 8px; }
-.import .import-error { padding: 10px 12px; border-radius: 6px; background: #fbe9e7; color: var(--fault); }
 .import-hint { text-align: center; }
 .import .link { height: auto; padding: 0; border: 0; background: none; color: var(--mat); text-decoration: underline; text-underline-offset: 2px; }
 

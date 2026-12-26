@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import { assemble, type PartLibrary } from '../../core/assembly.ts'
 import type { PartFile, Port, Quat, RobotFile, Vec3 } from '../../core/format.ts'
 import { compose, invert, quatMul, rotate, type Pose } from '../../core/math.ts'
+import { flipPose } from '../make-part.ts'
 import { minus, size } from '../vec.ts'
 import { boxRound, type Box } from './boxes.ts'
 
@@ -25,9 +26,14 @@ export interface Way {
 }
 
 /** What putting a part on changed, so it can be undone. */
-export interface Placed { instance: string; was: Mount | null }
+export interface Placed {
+  instance: string
+  /** Where the thing it holds was before. */
+  was: Mount | null
+}
 
 const TURNS = [0, 90, 180, 270]
+const lower = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name)
 const words = (id: string) => id.replace(/([A-Z0-9]+)/g, ' $1').toLowerCase().trim()
 const instanceOf = (ref: string) => ref.slice(0, ref.indexOf('.'))
 const partOf = (robot: RobotFile, library: PartLibrary, instance: string) => library.get(robot.parts[instance]?.part ?? '')
@@ -55,16 +61,28 @@ export function branch(robot: RobotFile, instance: string): Set<string> {
   return out
 }
 
-/** Where a new part can go. If it's to hold something, the place that thing is in now is free too. */
+/** What a new part would take the place of there: only something of the person's own, with nothing hanging from it. */
+function replaceable(robot: RobotFile, library: PartLibrary, ref: string): Mount | null {
+  const mount = robot.mounts.find((m) => m.to === ref)
+  if (!mount || portAt(robot, library, ref).area) return null
+  const instance = instanceOf(mount.port)
+  return partOf(robot, library, instance)?.category === 'custom' && branch(robot, instance).size === 1 ? mount : null
+}
+
+/** Where a new part can go, free places first. If it's to hold something, the place that thing is in now is free too. */
 export function placesOn(robot: RobotFile, library: PartLibrary, holding: string | null = null): { ref: string; label: string }[] {
   const moving = holding ? branch(robot, holding) : new Set<string>()
   const own = new Set(robot.mounts.map((m) => m.port))
   const taken = new Set(robot.mounts.filter((m) => instanceOf(m.port) !== holding).map((m) => m.to))
-  return Object.keys(robot.parts).filter((i) => !moving.has(i)).flatMap((instance) => (partOf(robot, library, instance)?.ports ?? []).flatMap((p) => {
+  const places = Object.keys(robot.parts).filter((i) => !moving.has(i)).flatMap((instance) => (partOf(robot, library, instance)?.ports ?? []).flatMap((p) => {
     const ref = `${instance}.${p.id}`
+    const label = `${nameOf(robot, library, instance)}: ${words(p.id)}`
+    const old = own.has(ref) ? null : replaceable(robot, library, ref)
+    if (old && instanceOf(old.port) !== holding) return [{ ref, label: `${label}, instead of the ${lower(nameOf(robot, library, instanceOf(old.port)))}`, free: false }]
     // A place with room to slide on can take several things.
-    return own.has(ref) || (taken.has(ref) && !p.area) ? [] : [{ ref, label: `${nameOf(robot, library, instance)}: ${words(p.id)}` }]
+    return own.has(ref) || (taken.has(ref) && !p.area) ? [] : [{ ref, label, free: true }]
   }))
+  return [...places.filter((p) => p.free), ...places.filter((p) => !p.free)].map(({ ref, label }) => ({ ref, label }))
 }
 
 /** What could move onto the new part: anything but the part everything hangs from, or something another part of theirs already holds. */
@@ -77,12 +95,15 @@ export function movable(robot: RobotFile, library: PartLibrary): { instance: str
 export const roomAt = (robot: RobotFile, library: PartLibrary, ref: string): [number, number] => portAt(robot, library, ref).area ?? [0, 0]
 
 /** The robot with `part` on it, and the part with the ports that needed. Throws if the two don't go together. */
-export function putOn(robot: RobotFile, library: PartLibrary, part: PartFile, base: Base, held: Held | null, way: Way): { robot: RobotFile; part: PartFile; placed: Placed } {
+export function putOn(from: RobotFile, library: PartLibrary, part: PartFile, base: Base, held: Held | null, way: Way): { robot: RobotFile; part: PartFile; placed: Placed } {
+  const old = replaceable(from, library, base.to)
+  const robot = old && instanceOf(old.port) !== held?.instance ? without(from, instanceOf(old.port)) : from
   let instance = part.id
   for (let n = 2; robot.parts[instance]; n++) instance = `${part.id}-${n}`
   // A clicked face has no kind of its own, so it takes the kind of whatever it meets.
   const face = (id: string, spot: Spot, kind: string): z.infer<typeof Port> => ({ id, body: part.bodies[0]!.id, kind, pos: spot.pos, quat: spot.quat })
-  const ports = [...part.ports, face('base', base.spot, portAt(robot, library, base.to).kind)]
+  // A part that was on before still has its old places marked.
+  const ports = [...part.ports.filter((p) => p.id !== 'base' && p.id !== 'holds'), face('base', base.spot, portAt(robot, library, base.to).kind)]
   const was = held && robot.mounts.find((m) => instanceOf(m.port) === held.instance)
   if (held && !was) throw new Error(`${nameOf(robot, library, held.instance)} isn’t mounted on anything, so it can’t move`)
   if (held && was) ports.push(face('holds', held.spot, portAt(robot, library, was.port).kind))
@@ -99,14 +120,54 @@ export function putOn(robot: RobotFile, library: PartLibrary, part: PartFile, ba
   return { robot: next, part: file, placed: { instance, was: was ?? null } }
 }
 
-/** The robot as it would be without the part, keeping every other change made since. */
-export function takeOff(robot: RobotFile, { instance, was }: Placed): RobotFile {
-  if (!robot.parts[instance]) return robot
+/** The other jaw of a gripper, if a finger could go there too. */
+export function otherJaw(robot: RobotFile, library: PartLibrary, to: string): string | null {
+  if (portAt(robot, library, to).kind !== 'finger') return null
+  const other = partOf(robot, library, instanceOf(to))!.ports.map((p) => ({ ...p, ref: `${instanceOf(to)}.${p.id}` })).find((p) => p.kind === 'finger' && p.ref !== to)
+  return other && (!robot.mounts.some((m) => m.to === other.ref) || replaceable(robot, library, other.ref)) ? other.ref : null
+}
+
+/** A finger on one jaw and its mirror image on the other. */
+export function putPair(robot: RobotFile, library: PartLibrary, [part, twin]: [PartFile, PartFile], base: Base, way: Way): { robot: RobotFile; parts: [PartFile, PartFile]; placed: [Placed, Placed] } {
+  const to = otherJaw(robot, library, base.to)
+  if (!to) throw new Error('There is no other jaw free for its mirror image')
+  const one = putOn(robot, library, part, base, null, way)
+  const two = putOn(one.robot, new Map([...library, [part.id, one.part]]), twin, { spot: flipPose(base.spot), to }, null, { turn: (360 - way.turn) % 360, slide: [way.slide[0], 0 - way.slide[1]], heldTurn: 0 })
+  return { robot: two.robot, parts: [one.part, two.part], placed: [one.placed, two.placed] }
+}
+
+/** Whether any of it is on this robot. Starting over takes it off, and another part can take its place. */
+export const stillOn = (robot: RobotFile, placed: Placed[], part: PartFile, twin?: PartFile): boolean =>
+  placed.some(({ instance }) => robot.parts[instance] && [part, twin].some((p) => p?.id === robot.parts[instance]!.part))
+
+/** Without a part that nothing hangs from. */
+function without(robot: RobotFile, instance: string): RobotFile {
   const { [instance]: _, ...parts } = robot.parts
-  return {
-    ...robot, parts,
-    mounts: robot.mounts.flatMap((m) => (instanceOf(m.port) === instance ? [] : instanceOf(m.to) === instance ? (was ? [was] : []) : [m])),
+  return { ...robot, parts, mounts: robot.mounts.filter((m) => instanceOf(m.port) !== instance) }
+}
+
+/**
+ * The robot without the part, keeping every other change made since. What it held goes back where it was. Then anything
+ * the robot `came` with that had made way for a part of the person's own goes back too, once its place is free.
+ * With another of their parts still standing on this one, what comes out doesn't go together.
+ */
+export function takeOff(robot: RobotFile, library: PartLibrary, { instance, was }: Placed, came: RobotFile): RobotFile {
+  if (!robot.parts[instance]) return robot
+  let out = without(robot, instance)
+  const free = (ref: string) => portAt(out, library, ref).area !== undefined || !out.mounts.some((m) => m.to === ref)
+  const held = out.mounts.find((m) => instanceOf(m.to) === instance)
+  if (held) {
+    const back = was?.port === held.port ? was : null
+    // One of the person's parts may be there now. A finger can wait for that to come off, but not something that's in use.
+    const spare = back && !free(back.to) && partOf(out, library, instanceOf(held.port))?.category === 'custom' && branch(out, instanceOf(held.port)).size === 1
+    if (spare) out = without(out, instanceOf(held.port))
+    else out = { ...out, mounts: out.mounts.flatMap((m) => (m !== held ? [m] : back && free(back.to) ? [back] : [])) }
   }
+  for (const m of came.mounts) {
+    const id = instanceOf(m.port)
+    if (!out.parts[id] && out.parts[instanceOf(m.to)] && free(m.to)) out = { ...out, parts: { ...out.parts, [id]: came.parts[id]! }, mounts: [...out.mounts, m] }
+  }
+  return out
 }
 
 /** Where each body is with the robot standing still, from its root. */

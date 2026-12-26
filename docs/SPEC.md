@@ -26,7 +26,7 @@ step the physics once
 
 - SI everywhere: metres, kilograms, seconds, volts, amps, radians. A file that shows millimetres to a person converts at the edge.
 - Quaternions are `[w, x, y, z]`. World z is up. A robot faces +x, with +y to its left.
-- The CAD kernel works in millimetres. Only `src/cad/kernel.ts` may know that.
+- The CAD kernel works in millimetres. Only `src/cad/kernel.ts` and the shape editor may know that.
 
 ## Files people and AIs write
 
@@ -66,6 +66,7 @@ This is the format everything depends on.
   | `servo-mount`, `servo-horn` | A standard-size servo's body, and the horn on its shaft |
   | `servo-micro-mount`, `servo-micro-horn` | The same for an SG90-size servo |
   | `tool` | The end of an arm, for a gripper or anything else it carries |
+  | `finger` | A jaw of the bare gripper, for a finger of your own. x points at the other jaw |
 
 - **Ground pins** are called `GND`, or `-` on a battery or a bare sensor. A part with neither can't send or receive a digital signal.
 
@@ -76,9 +77,10 @@ no positions, because they follow from the mounts.
 
 ### Task: `tasks/<id>.json`
 
-The world, the start, how much each seed moves things, and the goals. **The AI can read a task but never change one.**
+The world, the start, how much each seed moves things, and the goals. `sources` says where the sizes of real things come from. **The AI
+can read a task but never change one.**
 
-An object with no `mass` is fixed in place. A shape with `collide: false` is a mark, such as black tape: light sensors see its colour,
+An object with no `mass` is fixed in place. One made of a mesh gives its own `inertia` about its origin, which must be its centre of mass. A shape with `collide: false` is a mark, such as black tape: light sensors see its colour,
 and nothing touches it.
 
 | Goal | Passes when |
@@ -126,10 +128,21 @@ probe for every 4 ms, so a brief dip always shows on a graph. Every wire's volta
 
 ## Panels
 
-Import, Shapes and AI are tabs beside the firmware. Each has a `panel.ts` that says its title and whether it's `ready`. Until it's
+Import, Shapes, World and AI are tabs beside the firmware. Each has a `panel.ts` that says its title and whether it's `ready`. Until it's
 ready, only `http://localhost:5173/?panels` shows it. A panel gets one thing, `bench`, defined in `src/app/panel.ts`: what's on the bench
-now, and a few ways to change it: `open` a whole setup with its compiled program, `setRobot` (with a new part, if it needs one), `addPart`, `edit`, `upload`, `setSeed`,
-`toggle` and `restart`. A panel loads when first opened and then stays loaded behind the other tabs.
+now, and a few ways to change it: `open` a whole setup with its compiled program, `setRobot` (with new parts, if it needs them), `setTask`,
+`addPart`, `edit`, `upload`, `setSeed`,
+`toggle` and `restart`. A panel loads when first opened and then stays loaded behind the other tabs, with `open` false.
+
+- **More room.** `onSpace(true)` asks for the whole left side of the page, and `space` is where to draw. The bench waits behind it.
+- **Picking things on the bench.** `arrange` lets a person choose and drag what's in the world. Give it null when the panel is left.
+- **The world.** `setTask` changes the objects around the robot and puts everything back at the start. It's the person's to change, never the AI's. `settle` in
+  `src/sim/rest.ts` first stands the changed thing on whatever is under it, the robot included, and takes along what it holds up. Nothing
+  else moves. Something fixed can't be put inside the robot. A layout that would put one thing inside or on top of another, or start the robot
+  inside something, is drawn again, in the end with smaller moves. With no room at all it's Layout 0.
+- **Changes last until the page is reloaded.** Each example is kept as it was left while another is open, with its own copy of any part of
+  the person's that's on its robot, because the places a part is held by are marked on the part. Taking one off puts back what
+  the example came with there. A program still compiling is dropped when something else goes on the bench.
 
 ## CAD
 
@@ -144,7 +157,12 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
 - Import is `openFile`, then `finish` once the units are known, in `src/cad/import/import.ts`. A new worker runs them for each file and is
   stopped after, because these files are untrusted and the kernel never gives memory back.
 - Throw `Problem` for anything the person can act on, in words they'd use. Any other error is ours, and they get a general message.
-- `src/cad/import/mount.ts` puts a part on a robot. The faces someone clicks become ports, of the same kind as what they meet.
+- `src/cad/import/mount.ts` puts a part on a robot. The faces someone clicks become ports, of the same kind as what they meet. A new part
+  can take the place of one whose `category` is `custom`, such as a finger, and never of the rest of the kit. `putPair` puts its mirror image on the other jaw.
+- **Designs** (`src/cad/editor/design.ts`) are a list of steps, saved as `roborig.design/1`. They're in millimetres and degrees, because
+  people read and type them. Each step can use the faces and edges of the ones before it, by name. `build` runs them in a worker and
+  only repeats what changed.
+- `node scripts/build-fingers.ts` makes the shipped fingers again from their design.
 
 ## AI
 

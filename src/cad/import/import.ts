@@ -1,7 +1,7 @@
 // From the bytes of a CAD file to everything a part needs: weight, balance, surface, places to fix it, and collision pieces.
 import { countedWrong } from '../crossing.ts'
 import { featuresOf, type Features } from '../features.ts'
-import { loadKernel, massOf, meshOf, readStep } from '../kernel.ts'
+import { loadKernel, massOf, meshOf, readStep, type OcctKernel, type ShapeHandle } from '../kernel.ts'
 import { countSolids, fromManifold, loadManifold, thin, toManifold } from '../manifold.ts'
 import { piecesOf, type Collision, type PieceOptions } from '../pieces.ts'
 import { Problem } from '../problem.ts'
@@ -98,8 +98,13 @@ async function openStep(bytes: Uint8Array, wasm: Wasm): Promise<Opened> {
   if (found.sewn) notes.push('This file had loose surfaces, so they were joined into a solid')
   if (found.loose > 0) notes.push(`It also has ${found.loose === 1 ? 'one loose surface that isn’t' : `${found.loose} loose surfaces that aren’t`} part of a solid. Surfaces weigh nothing, so ${found.loose === 1 ? 'it was' : 'they were'} left out`)
 
+  return measured(k, found.solids, notes)
+}
+
+/** Solids already in the kernel, weighed there and turned into clean triangles. */
+export function measured(k: OcctKernel, found: ShapeHandle[], notes: string[] = []): Opened {
   let turned = false
-  const shapes = found.solids.map((s) => {
+  const shapes = found.map((s) => {
     if (k.getVolume(s) >= 0) return s
     turned = true
     return k.reverseShape(s)

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Boundary } from './Boundary.tsx'
 import { Editor } from './Editor.tsx'
 import { EXAMPLES } from './examples.ts'
 import { PANELS } from './panels.ts'
@@ -6,6 +7,8 @@ import { PartCard } from './PartCard.tsx'
 import { Scope } from './Scope.tsx'
 import { Session, type State } from './session.ts'
 import { Stage } from './Stage.tsx'
+import { Sure } from './Sure.tsx'
+import { standIns } from './world/things.ts'
 
 const RATES = [0.1, 0.25, 1]
 const TABS = PANELS.map((p) => ({ ...p, Body: lazy(p.load) }))
@@ -26,11 +29,18 @@ function Workbench({ session }: { session: Session }) {
   const [tab, setTab] = useState('firmware')
   /** A panel loads when first opened, then stays, so its work isn't lost by looking elsewhere. */
   const [opened, setOpened] = useState<string[]>([])
+  /** Panels that draw over the bench while they're open. */
+  const [wide, setWide] = useState<string[]>([])
+  const [space, setSpace] = useState<HTMLElement | null>(null)
+  const covered = wide.includes(tab)
   const pick = useCallback((instance: string | null) => setPicked(instance), [])
   const board = state.robot.parts[state.example.board]
+  const wants = useMemo(() => Object.fromEntries(TABS.map(({ id }) => [id, (wanted: boolean) => setWide((ids) => (ids.includes(id) === wanted ? ids : wanted ? [...ids, id] : ids.filter((i) => i !== id)))])), [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Keys belong to whatever covers the bench.
+      if (covered) return
       if (e.target instanceof Element && e.target.closest('input, select, textarea, button, a, [contenteditable]')) return
       if (e.code === 'Space') {
         e.preventDefault()
@@ -40,11 +50,12 @@ function Workbench({ session }: { session: Session }) {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [session])
+  }, [session, covered])
 
   return (
     <div className="app">
-      <main className="left">
+      <main className="left" data-covered={covered || undefined}>
+        {covered && <div className="space" ref={setSpace}><h1>RoboRig</h1></div>}
         <div className="stage">
           <Stage session={session} picked={picked} onPick={pick} />
           <div className="masthead">
@@ -54,6 +65,7 @@ function Workbench({ session }: { session: Session }) {
                 <button key={e.id} type="button" aria-current={e.id === state.example.id ? 'page' : undefined} onClick={() => (setPicked(null), session.choose(e.id))}>{e.name}</button>
               ))}
             </nav>
+            {session.changed && <Sure className="over" label="Start over" ask="Lose your changes?" about={`Put ${state.example.name} back how it came`} onSure={() => (setPicked(null), session.startOver())} />}
           </div>
           <Goals state={state} />
           {picked && state.robot.parts[picked] && <PartCard robot={state.robot} library={state.library} instance={picked} onSwap={(part) => session.swap(picked, part)} onClose={() => setPicked(null)} />}
@@ -70,7 +82,7 @@ function Workbench({ session }: { session: Session }) {
         )}
         {TABS.map(({ id, title, Body }) => opened.includes(id) && (
           <section key={id} className="panel" aria-label={title} hidden={id !== tab}>
-            <Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} /></Suspense>
+            <Boundary onBroken={() => wants[id]!(false)}><Suspense fallback={<p className="panel-empty">Loading…</p>}><Body bench={session} open={id === tab} space={id === tab ? space : null} onSpace={wants[id]!} /></Suspense></Boundary>
           </section>
         ))}
         <section className="firmware" aria-label="Firmware" hidden={tab !== 'firmware'}>
@@ -95,15 +107,17 @@ function Workbench({ session }: { session: Session }) {
 const NONE: never[] = []
 
 function Goals({ state }: { state: State }) {
-  const { goal, example } = state
+  const { goal, task } = state
+  const swapped = standIns(task).map(([was, is]) => `the ${is.replaceAll('-', ' ')} instead of the ${was.replaceAll('-', ' ')}`)
   const verdict = goal?.outcome === 'passed' ? 'Done' : goal?.outcome === 'failed' ? 'Failed' : null
   return (
     <section className="card goals" aria-label="Task">
-      <h2>{example.task.ask}</h2>
+      <h2>{task.ask}</h2>
+      {swapped.length > 0 && <p className="stand-in">With {new Intl.ListFormat('en').format(swapped)}.</p>}
       <ul>
         {goal ? goal.goals.map((g, i) => <li key={i} className={g.met ? 'met' : ''}><span>{g.detail}</span></li>)
           // Holds the space while the robot loads, so the card doesn't jump.
-          : example.task.goals.map((_, i) => <li key={i} aria-hidden="true"><span>&nbsp;</span></li>)}
+          : task.goals.map((_, i) => <li key={i} aria-hidden="true"><span>&nbsp;</span></li>)}
       </ul>
       {verdict && goal && (
         <p className={`verdict ${goal.outcome}`} role="status">

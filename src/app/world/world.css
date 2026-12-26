@@ -1,0 +1,15 @@
+.world { display: grid; gap: 12px; align-content: start; }
+.world h2 { font-size: 15px; }
+.world p { color: var(--soft); }
+.world .link { justify-self: start; height: auto; padding: 0; border: 0; background: none; color: var(--mat); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+.world .tick { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+.world .tick input { accent-color: var(--mat); }
+.world .choice input { width: 180px; min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.world .pair { grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.world .pair .number { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.turn-buttons { display: flex; gap: 6px; }
+.world-add { display: grid; gap: 10px; margin-top: 8px; }
+.world-add div { display: flex; flex-wrap: wrap; gap: 6px; }
+.world-add select { flex: 1; min-width: 120px; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.world-add p { font-size: 13px; }
+.world-reset { justify-self: start; }

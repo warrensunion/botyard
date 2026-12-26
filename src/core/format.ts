@@ -71,13 +71,15 @@ export const Contact = z.strictObject({
   rolling: Quantity.optional(),
 })
 
+/** [xx, yy, zz] or [xx, yy, zz, xy, xz, yz] along the body's axes. Off-diagonals are tensor entries, so xy is -∫xy dm. */
+const Inertia = z.union([Vec3, z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])])
+
 export const Body = z.strictObject({
   id: Id,
   mass: Quantity,
   /** Centre of mass and inertia about it. Left out, both come from the shapes at uniform density. Meshes must give both. */
   com: Vec3.optional(),
-  /** [xx, yy, zz] or [xx, yy, zz, xy, xz, yz] along the body's axes. Off-diagonals are tensor entries, so xy is -∫xy dm. */
-  inertia: z.union([Vec3, z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])]).optional(),
+  inertia: Inertia.optional(),
   /** For wheels and feet: friction against the floor. */
   contact: Contact.optional(),
   /** For anything that touches objects: friction then comes from the pair of materials. */
@@ -209,6 +211,8 @@ export const TaskFile = z.strictObject({
   id: Id,
   title: z.string(),
   ask: z.string(),
+  /** Where the sizes and weights of real things in it come from. */
+  sources: z.record(z.string(), Source).optional(),
   objects: z.array(z.strictObject({
     id: Id,
     shape: Shape,
@@ -216,11 +220,15 @@ export const TaskFile = z.strictObject({
     quat: Quat.default([1, 0, 0, 0]),
     /** Left out, the object is fixed in place. */
     mass: z.number().optional(),
+    /** About `pos`, which is then the object's centre of mass. Left out, it comes from the shapes. A mesh that moves must give it. */
+    inertia: Inertia.optional(),
     /** Friction against the floor, and against robot parts that name neither a material nor a contact. */
     friction: z.number().default(0.6),
     material: Material.optional(),
     /** More shapes on the same object, such as the walls of a bin. */
     more: z.array(Shape).default([]),
+    /** The object the task was written for, if a person has put this in its place. */
+    insteadOf: Id.optional(),
   })),
   start: z.strictObject({ pos: Vec3, yaw: z.number().default(0) }),
   /** Random change per seed, so one lucky run doesn't count. */
@@ -237,9 +245,12 @@ export const TaskFile = z.strictObject({
   if (objects.size !== task.objects.length) fail(`two objects are both called "${task.objects.find((o, i) => task.objects.findIndex((x) => x.id === o.id) !== i)!.id}"`)
   if (objects.has('floor')) fail('"floor" is taken by the floor itself')
   for (const o of task.objects) {
-    if (o.mass === undefined) continue
+    if (o.mass === undefined) {
+      if (o.inertia) fail(`${o.id} gives its inertia but no mass`)
+      continue
+    }
     const shapes = [o.shape, ...o.more]
-    if (shapes.some((s) => s.type === 'mesh')) fail(`${o.id} has a mesh, so it can't have a mass yet. Leave the mass out to fix it in place`)
+    if (!o.inertia && shapes.some((s) => s.type === 'mesh')) fail(`${o.id} has a mesh, so it needs its own inertia to move. Leave the mass out to fix it in place`)
     if (!shapes.some((s) => s.collide)) fail(`${o.id} has a mass but no shape that can touch anything, so it would fall for ever`)
   }
   for (const g of task.goals) for (const id of ['object' in g ? g.object : null, 'of' in g ? g.of : null]) {

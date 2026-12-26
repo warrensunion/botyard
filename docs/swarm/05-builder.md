@@ -1,6 +1,7 @@
 # 05 Builder
 
-Right now you can only run the two robots we made. This lets a person build one.
+Right now you can only run the robots we made. This lets a person make an exact copy of their own by hand. The other way in, reading a build
+spec, is [job 11](11-build-specs.md), and it opens what it reads here.
 
 **Your files:** `src/app/` except `panel.ts` and `panels.ts`.
 

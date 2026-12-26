@@ -113,6 +113,42 @@ describe('a mesh made of points', () => {
   })
 })
 
+describe('things in the world', () => {
+  const wedge = [[0, 0], [0.3, 0], [0.3, 0.05]].flatMap(([x, z]) => [-0.1, 0.1].map((y) => [x, y, z]))
+
+  it('weigh what they say, whatever they are made of', async () => {
+    const e = await scene([0.3, 0, 0.025], [{ id: 'odd', shape: { type: 'mesh', hulls: [corners] }, mass: 0.2, inertia: [5e-5, 5e-5, 3e-5], pos: [0.5, 0, 0.025] }])
+    for (let i = 0; i < 1000; i++) e.step()
+    expect(e.contacts('odd').reduce((sum, c) => sum + c.force[2], 0)).toBeCloseTo(0.2 * G, 3)
+    e.dispose()
+  })
+
+  it('roll down a ramp as fast as a solid ball should', async () => {
+    const slope = Math.atan(0.05 / 0.3)
+    const r = 0.01
+    // Resting on the slope, 20 cm along its base.
+    const at = [0.8 - r * Math.sin(slope), 0, (0.2 * 0.05) / 0.3 + r * Math.cos(slope)]
+    const ball = (inertia: object) => ({ id: 'ball', shape: { type: 'sphere', radius: r }, mass: 0.03, ...inertia, pos: at })
+    const ramp = { id: 'ramp', shape: { type: 'mesh', hulls: [wedge] }, pos: [0.6, 0, 0] }
+    const speedAfter = async (inertia: object) => {
+      const e = await scene([0.3, 0, 0.025], [ramp, ball(inertia)])
+      for (let i = 0; i < 300; i++) e.step()
+      const v = e.speed('ball')
+      e.dispose()
+      return v
+    }
+    // Rolling without slipping: a = g sin(slope) / (1 + I / m r²), which is 5/7 for a solid ball and 1/2 for a hoop.
+    const g = G * Math.sin(slope) * 0.3
+    const solid = await speedAfter({})
+    expect(solid / ((5 / 7) * g)).toBeGreaterThan(0.97)
+    expect(solid / ((5 / 7) * g)).toBeLessThan(1.03)
+    const hoop = 0.03 * r * r
+    const hollow = await speedAfter({ inertia: [hoop, hoop, hoop] })
+    expect(hollow / (g / 2)).toBeGreaterThan(0.97)
+    expect(hollow / (g / 2)).toBeLessThan(1.03)
+  })
+})
+
 describe('surfaces', () => {
   /** A block on a tilted robot plate that says nothing about its material, or on the floor. */
   const slide = async (friction: number, on: 'floor' | 'robot') => {

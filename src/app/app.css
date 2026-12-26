@@ -28,6 +28,7 @@ button:active:not(:disabled) { background: #e8eceb; }
 button:disabled { opacity: 0.55; cursor: default; }
 button.primary { background: var(--mat); border-color: var(--mat); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--mat-dark); }
+button.sure { background: var(--fault); border-color: var(--fault); color: #fff; }
 button.plain { width: 26px; height: 26px; padding: 0; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--soft); }
 :focus-visible { outline: 2px solid var(--motor); outline-offset: 2px; }
 a { color: var(--mat); text-underline-offset: 2px; }
@@ -35,20 +36,30 @@ a { color: var(--mat); text-underline-offset: 2px; }
 .app { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 33vw, 560px); height: 100%; }
 .left { display: grid; grid-template-rows: minmax(0, 1fr) auto clamp(190px, 29vh, 290px); min-width: 0; min-height: 0; }
 
+/* The bench stays loaded behind a panel that covers it, so it's as it was afterwards. */
+.left[data-covered] { display: block; position: relative; }
+.left[data-covered] > :not(.space) { display: none; }
+.space { position: absolute; inset: 0; overflow: hidden; }
+/* On a card, because a panel can put anything behind it. */
+.space h1 { position: absolute; z-index: 1; top: 14px; left: 14px; height: 32px; padding: 0 12px; border-radius: 6px; background: var(--card); line-height: 32px; pointer-events: none; }
+
 .stage { position: relative; min-height: 0; overflow: hidden; }
 .stage-view { position: absolute; inset: 0; }
 .stage-view canvas { display: block; touch-action: none; cursor: grab; }
 .stage-view canvas:active { cursor: grabbing; }
 
 .masthead { position: absolute; top: 14px; left: 18px; max-width: calc(100% - 36px); display: flex; align-items: center; gap: 18px; }
-.masthead h1 { font-size: 21px; font-weight: 780; font-stretch: 118%; letter-spacing: -0.02em; color: var(--mat); }
+.masthead h1, .space h1 { font-size: 21px; font-weight: 780; font-stretch: 118%; letter-spacing: -0.02em; color: var(--mat); }
 .masthead nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .masthead nav button { height: 30px; border-color: transparent; background: none; color: var(--soft); }
+.masthead .over { flex: none; height: 30px; border-color: transparent; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+.masthead .sure { flex: none; height: 30px; }
 .masthead nav button[aria-current] { background: #fff; color: var(--ink); }
 
 .card { position: absolute; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 13px 15px; }
 .goals { top: 60px; left: 18px; width: 272px; }
 .goals h2 { font-size: 15px; text-wrap: balance; }
+.goals .stand-in { margin-top: 5px; font-size: 13px; color: var(--soft); }
 .goals ul { list-style: none; padding: 0; margin-top: 9px; display: grid; gap: 5px; }
 .goals li { display: grid; grid-template-columns: 12px 1fr; gap: 8px; align-items: baseline; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
 .goals li > span { display: block; }
@@ -105,8 +116,9 @@ a { color: var(--mat); text-underline-offset: 2px; }
 .tabs { display: flex; gap: 2px; padding: 8px 12px 0; }
 .tabs button { height: 30px; border-color: transparent; background: none; color: var(--soft); }
 .tabs button[aria-pressed='true'] { background: #fff; color: var(--ink); }
-.panel { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.panel { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; }
 .panel-empty { color: var(--soft); }
+.panel .import-error { padding: 10px 12px; border-radius: 6px; background: #fbe9e7; color: var(--fault); }
 .code-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); }
 .code-head p { color: var(--soft); font-size: 13px; line-height: 1.3; }
 .editor { min-height: 0; overflow: hidden; background: #fff; }
@@ -124,6 +136,7 @@ a { color: var(--mat); text-underline-offset: 2px; }
   html, body, #root { height: auto; }
   .app { display: block; }
   .left { grid-template-rows: 62svh auto 250px; }
+  .left[data-covered] { height: 62svh; }
   .firmware { grid-template-rows: auto 420px auto 220px; }
   .right { border-left: 0; border-top: 1px solid var(--line); }
   .goals { width: 220px; padding: 10px 12px; }

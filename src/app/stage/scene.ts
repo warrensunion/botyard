@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { assemble, type PartLibrary } from '../../core/assembly.ts'
 import type { RobotFile, TaskFile } from '../../core/format.ts'
+import type { Arranging } from '../panel.ts'
 import { cuttingMat } from './mat.ts'
 import { solid } from './solids.ts'
 import { drawWires } from './wires.ts'
@@ -16,6 +17,8 @@ const TALL = 0.15
 const TALL_VIEW = new THREE.Vector3(0.4, -0.8, 0.42).normalize()
 /** Task objects further from the robot than this are left out of the opening view. */
 const NEARBY = 0.35
+/** Things are dragged in steps of this, in metres. */
+const DRAG_STEP = 0.005
 
 export class StageScene {
   follow = true
@@ -34,6 +37,10 @@ export class StageScene {
   private sonar: THREE.Mesh | null = null
   private poses: Float32Array | null = null
   private outline: THREE.BoxHelper | null = null
+  private selected: string | null = null
+  private arranging: Arranging | null = null
+  /** What's being dragged, where that began, and the level it's dragged at. */
+  private drag: { thing: THREE.Object3D; from: THREE.Vector3; held: THREE.Vector3; level: THREE.Plane } | null = null
   private dirty = true
   private raf = 0
   private pressedAt: [number, number] = [0, 0]
@@ -80,12 +87,17 @@ export class StageScene {
     this.controls.addEventListener('change', () => (this.dirty = true))
 
     const canvas = this.renderer.domElement
+    // Before the camera controls hear of it, so grabbing something doesn't turn the view as well.
+    canvas.addEventListener('pointerdown', (e) => this.grab(e), { capture: true })
     canvas.addEventListener('pointerdown', (e) => (this.pressedAt = [e.clientX, e.clientY]))
     canvas.addEventListener('wheel', () => (this.moved = true), { passive: true })
     canvas.addEventListener('pointermove', (e) => {
-      if (e.buttons && Math.hypot(e.clientX - this.pressedAt[0], e.clientY - this.pressedAt[1]) >= 4) this.moved = true
+      if (this.drag) this.dragTo(e)
+      else if (e.buttons && Math.hypot(e.clientX - this.pressedAt[0], e.clientY - this.pressedAt[1]) >= 4) this.moved = true
     })
+    canvas.addEventListener('pointercancel', () => this.letGo())
     canvas.addEventListener('pointerup', (e) => {
+      if (this.letGo()) return
       if (Math.hypot(e.clientX - this.pressedAt[0], e.clientY - this.pressedAt[1]) < 4) this.pick(e)
     })
     this.watcher = new ResizeObserver(() => this.resize())
@@ -100,7 +112,8 @@ export class StageScene {
     this.world.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose())
     this.world = new THREE.Group()
     this.scene.add(this.world)
-    this.select(null)
+    this.drag = null
+    this.controls.enabled = true
 
     const assembly = assemble(robot, library)
     const byName = new Map<string, THREE.Object3D>()
@@ -112,6 +125,7 @@ export class StageScene {
     }
     for (const o of task.objects) {
       const group = new THREE.Group()
+      group.userData.thing = o.id
       for (const s of [o.shape, ...o.more]) group.add(...solid(s))
       byName.set(o.id, group)
     }
@@ -140,7 +154,7 @@ export class StageScene {
     jump.subVectors(this.root.position, this.lastRoot ?? this.root.position)
     this.moveCamera(jump)
     this.lastRoot = this.root.position.clone()
-    this.dirty = true
+    this.mark()
   }
   private lastRoot: THREE.Vector3 | null = null
 
@@ -174,31 +188,85 @@ export class StageScene {
   }
 
   select(instance: string | null): void {
+    this.selected = instance
+    this.mark()
+  }
+
+  arrange(arranging: Arranging | null): void {
+    this.arranging = arranging
+    this.mark()
+  }
+
+  /** Draws a box round whatever is chosen. */
+  private mark(): void {
     if (this.outline) this.scene.remove(this.outline)
     this.outline = null
     this.dirty = true
-    const body = instance && this.order.find((o) => o.userData.instance === instance)
+    const chosen = this.arranging?.chosen
+    const body = this.order.find((o) => (chosen ? o.userData.thing === chosen : this.selected && o.userData.instance === this.selected))
     if (!body) return
     this.outline = new THREE.BoxHelper(body, SELECTED)
     this.scene.add(this.outline)
   }
 
-  private pick(e: PointerEvent): void {
+  private rayAt(e: PointerEvent): THREE.Raycaster {
     const box = this.renderer.domElement.getBoundingClientRect()
-    const at = new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2)
     const ray = new THREE.Raycaster()
-    ray.setFromCamera(at, this.camera)
-    const hits = ray.intersectObject(this.world, true).filter((h) => h.object !== this.sonar && !h.object.userData.wire)
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), this.camera)
+    return ray
+  }
+
+  /** What's under the pointer: part of the robot, or a thing in the world. */
+  private hitAt(e: PointerEvent): { body: THREE.Object3D; at: THREE.Vector3 } | null {
+    const hits = this.rayAt(e).intersectObject(this.world, true).filter((h) => h.object !== this.sonar && !h.object.userData.wire)
     // Look through clear plastic: choose it only when nothing solid is behind it.
     const clear = (h: THREE.Intersection) => ((h.object as THREE.Mesh).material as THREE.Material).transparent
     const hit = hits.find((h) => !clear(h) && h.object.parent?.userData.instance) ?? hits[0]
-    if (hit) {
-      let o: THREE.Object3D | null = hit.object
-      while (o && !o.userData.instance) o = o.parent
-      this.onPick?.((o?.userData.instance as string | undefined) ?? null)
-      return
-    }
+    let o: THREE.Object3D | null = hit?.object ?? null
+    while (o && !o.userData.instance && !o.userData.thing) o = o.parent
+    return o && hit ? { body: o, at: hit.point } : null
+  }
+
+  private pick(e: PointerEvent): void {
+    const body = this.hitAt(e)?.body
+    this.arranging?.onChoose(null)
+    this.onPick?.((body?.userData.instance as string | undefined) ?? null)
+  }
+
+  private grab(e: PointerEvent): void {
+    if (!this.arranging || e.button !== 0) return
+    const hit = this.hitAt(e)
+    if (!hit?.body.userData.thing) return
+    this.controls.enabled = false
+    this.renderer.domElement.setPointerCapture(e.pointerId)
+    this.drag = { thing: hit.body, from: hit.body.position.clone(), held: hit.at, level: new THREE.Plane(new THREE.Vector3(0, 0, 1), -hit.at.z) }
     this.onPick?.(null)
+    this.arranging.onChoose(hit.body.userData.thing as string)
+  }
+
+  private dragTo(e: PointerEvent): void {
+    const { thing, from, held, level } = this.drag!
+    const at = this.rayAt(e).ray.intersectPlane(level, new THREE.Vector3())
+    if (!at || !this.arranging?.movable) return
+    const step = (v: number) => Math.round(v / DRAG_STEP) * DRAG_STEP
+    thing.position.set(from.x + step(at.x - held.x), from.y + step(at.y - held.y), from.z)
+    this.dirty = true
+  }
+
+  /** Whether anything was being held. */
+  private letGo(): boolean {
+    if (!this.drag) return false
+    const { thing, from } = this.drag
+    this.drag = null
+    this.controls.enabled = true
+    const by = thing.position.clone().sub(from)
+    if (by.lengthSq() > 0) {
+      // The view stays put from here on, or it would jump to fit the new layout.
+      this.moved = true
+      if (!this.arranging?.onMove(thing.userData.thing as string, [by.x, by.y])) thing.position.copy(from)
+      this.dirty = true
+    }
+    return true
   }
 
   private moveCamera(by: THREE.Vector3): void {
@@ -276,8 +344,8 @@ export class StageScene {
       }
     }
     this.controls.update()
-    // Nothing moved, nothing to draw. This keeps the laptop's graphics chip idle while paused.
-    if (!this.dirty) return
+    // Nothing moved, nothing to draw. This keeps the laptop's graphics chip idle while paused, or covered by a panel.
+    if (!this.dirty || !this.host.clientWidth) return
     this.dirty = false
     const at = this.root?.position ?? new THREE.Vector3()
     this.sun.position.set(at.x - 0.55, at.y - 0.5, 1.35)

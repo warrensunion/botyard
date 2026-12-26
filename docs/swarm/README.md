@@ -1,6 +1,6 @@
 # Swarm
 
-Ten jobs that can run at the same time, each in its own copy of the repo. Each has its own files, so they don't collide.
+Eleven jobs, most of which can run at the same time, each in its own copy of the repo. Each has its own files, so they don't collide.
 
 For now one session does them in turn. [QUEUE.md](QUEUE.md) says which is next. What follows still holds if they're ever run side by side.
 
@@ -21,11 +21,12 @@ Read docs/swarm/RULES.md, then do docs/swarm/01-physics.md from start to finish.
 | [07 Sensors and power](07-sensors-and-power.md) | More electronics, and a check before you switch on | `src/circuits/`, `src/parts/electronics/`, `src/parts/models/`, every other folder in `parts/`, `tests/parts/` |
 | [08 Shape editor](08-shape-editor.md) | Draw your own part and use it | `src/cad/editor/`, `tests/editor/` |
 | [09 Chat panel](09-chat-panel.md) | Tell it what to do and watch it work | `src/ai/chat/` |
+| [11 Build specs](11-build-specs.md) | Read a robot's build spec and put it on the bench | `src/spec/`, `tests/spec/` |
 | [10 Red team](10-red-team.md) | Tries to break and cheat all of the above | `tests/attacks/` |
 
 The lead owns everything else. [SPEC.md](../SPEC.md) lists it.
 
-**Order.** Start them from the top. The first three unlock the most. 10 runs last.
+**Order.** Start them from the top. The first three unlock the most. 11 needs 05, and 10 runs last.
 
 **Pacing.** Memory runs out before anything else does. Before starting each job, check that at least 4 GB is free under the commit limit
 and the CPU isn't pinned:

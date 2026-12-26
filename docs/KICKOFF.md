@@ -18,6 +18,17 @@ By repulsors I mean parts that push things away without touching them. Model the
 
 It's for my portfolio, and I want people to open a link and be able to play with it.
 
+## What it's for
+
+Added December 25, from Warren: "My idea is that this just tests your robot designs and will read your build specs or you make an exact copy manually on the website."
+
+So a robot gets in one of two ways, and then gets tested:
+
+1. **RoboRig reads your build spec** and puts the robot together from it.
+2. **You build an exact copy by hand** on the website.
+
+You can also put your own objects in the world, and make them from simple shapes.
+
 ## What makes it different
 
 Several tools already cover parts of this, so look at them properly before designing: SimulaAI, Mirai, [Robo Sparrow](https://devpost.com/software/robo-sparrow-ai-augmented-browser-robotics-studio), [p4-robotsim](https://github.com/OpenDevice/p4-robotsim), [Velxio](https://github.com/davidmonterocrespo24/velxio) and Wokwi. In a first search, I found none that combine all of this:
@@ -88,7 +99,7 @@ The lanes, which the ten jobs divide up:
 4. **Bring your own part.** Drop in a STEP file, attach it to a robot, and it works.
 5. **Make your own part.** Design a gripper finger in the editor and use it to pick up something the standard one can't.
 6. **More parts.** Camera with vision tasks, belts and gear trains, repulsors, Pico and Raspberry Pi boards.
-7. **A public demo** with a few example robots, and a short video. My other project, `../innards`, exports machines it has reconstructed from video, so make those importable too.
+7. **A public demo** with a few example robots, and a short video. My other project, `../RepliCore`, exports machines it has reconstructed from video, so make those importable too.
 
 ## What counts as proof
 
