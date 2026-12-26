@@ -1,6 +1,6 @@
 // Fingers come in pairs: a new one takes the old one's place, and its mirror image goes on the other jaw.
 import { readFileSync } from 'node:fs'
-import { beforeAll, expect, test } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import { Builder } from '../../src/cad/editor/build.ts'
 import { Design } from '../../src/cad/editor/design.ts'
 import { partFrom, standing } from '../../src/cad/editor/part.ts'
@@ -61,7 +61,7 @@ test('a new finger takes the old one’s place, and taking it off puts the old o
   // It sits just as the shipped one did.
   const library = new Map([...LIBRARY, ['mine', done.part]])
   expect(corners(done.robot, library, 'mine')).toEqual(corners(robot, library, 'left'))
-  const back = takeOff(done.robot, done.placed, robot)
+  const back = takeOff(done.robot, library, done.placed, robot)
   expect(back.parts).toEqual(robot.parts)
   expect(back.mounts).toHaveLength(robot.mounts.length)
   expect(back.mounts).toEqual(expect.arrayContaining(robot.mounts))
@@ -83,11 +83,18 @@ test('its mirror image goes on the other jaw, however it was turned', () => {
     const library = new Map([...LIBRARY, ...pair.parts.map((p) => [p.id, p] as const)])
     expect(pair.parts.map((p) => p.id)).toEqual(['mine', 'mine-mirrored'])
     expect(corners(pair.robot, library, 'mine-mirrored', -1)).toEqual(corners(pair.robot, library, 'mine'))
-    const back = pair.placed.reduceRight((r, p) => takeOff(r, p, robot), pair.robot)
+    const back = pair.placed.reduceRight((r, p) => takeOff(r, library, p, robot), pair.robot)
     expect(back.parts).toEqual(robot.parts)
     expect(back.mounts).toEqual(expect.arrayContaining(robot.mounts))
   }
 })
+
+/** The robot as it came, but for the order of its mounts. */
+const asItCame = (r: RobotFile) => {
+  expect(r.parts).toEqual(robot.parts)
+  expect(r.mounts).toHaveLength(robot.mounts.length)
+  expect(r.mounts).toEqual(expect.arrayContaining(robot.mounts))
+}
 
 test('taking one off gives back what came there, whatever else of yours was there in between', () => {
   const way = bestWay(robot, LIBRARY, finger, base, null)
@@ -95,16 +102,47 @@ test('taking one off gives back what came there, whatever else of yours was ther
   const one = putOn(robot, LIBRARY, finger, base, null, way)
   const two = putOn(one.robot, new Map([...LIBRARY, ['mine', one.part]]), second, base, null, way)
   expect(Object.keys(two.robot.parts)).not.toContain('mine')
-  const same = (r: RobotFile) => {
-    expect(r.parts).toEqual(robot.parts)
-    expect(r.mounts).toHaveLength(robot.mounts.length)
-    expect(r.mounts).toEqual(expect.arrayContaining(robot.mounts))
-  }
-  same(takeOff(two.robot, two.placed, robot))
+  asItCame(takeOff(two.robot, new Map([...LIBRARY, ['second', two.part]]), two.placed, robot))
   // The first one is somewhere else by now, so it has a face marked for that place.
   const deck = putOn(two.robot, new Map([...LIBRARY, ['mine', one.part], ['second', two.part]]), finger, { ...base, to: 'base.deck' }, null, way)
-  const off = takeOff(deck.robot, two.placed, robot)
-  assemble(off, new Map([...LIBRARY, ['mine', deck.part], ['second', two.part]]))
+  const library = new Map([...LIBRARY, ['mine', deck.part], ['second', two.part]])
+  const off = takeOff(deck.robot, library, two.placed, robot)
+  assemble(off, library)
   expect(Object.keys(off.parts)).toEqual(expect.arrayContaining(['left', 'mine']))
-  same(takeOff(off, deck.placed, robot))
+  asItCame(takeOff(off, library, deck.placed, robot))
+})
+
+describe('the finger it came with is never lost', () => {
+  const second = () => ({ ...finger, id: 'second', name: 'Second' })
+  /** One of your own on the deck, holding the left finger. */
+  const holding = () => {
+    const [deck, held] = [{ ...base, to: 'base.deck' }, { spot: standing(made.features).faces.find((f) => f.normal[2] > 0.999)!, instance: 'left' }]
+    return putOn(robot, LIBRARY, finger, deck, held, bestWay(robot, LIBRARY, finger, deck, held))
+  }
+
+  test('when another took its place on what held it', () => {
+    const one = holding()
+    const way = bestWay(one.robot, new Map([...LIBRARY, ['mine', one.part]]), second(), { ...base, to: 'mine.holds' }, null)
+    const two = putOn(one.robot, new Map([...LIBRARY, ['mine', one.part]]), second(), { ...base, to: 'mine.holds' }, null, way)
+    expect(Object.keys(two.robot.parts)).not.toContain('left')
+    const library = new Map([...LIBRARY, ['mine', one.part], ['second', two.part]])
+    // The second one stands on the first, so that can't come off yet.
+    expect(() => assemble(takeOff(two.robot, library, one.placed, robot), library)).toThrow()
+    const off = takeOff(two.robot, library, two.placed, robot)
+    assemble(off, library)
+    asItCame(takeOff(off, library, one.placed, robot))
+  })
+
+  test('when another took the place it came in', () => {
+    const one = holding()
+    const with1 = new Map([...LIBRARY, ['mine', one.part]])
+    const two = putOn(one.robot, with1, second(), base, null, bestWay(one.robot, with1, second(), base, null))
+    const library = new Map([...with1, ['second', two.part]])
+    for (const [a, b] of [[one, two], [two, one]] as const) {
+      const off = takeOff(two.robot, library, a.placed, robot)
+      assemble(off, library)
+      expect(off.mounts.filter((m) => m.to === 'gripper.left').length).toBeLessThan(2)
+      asItCame(takeOff(off, library, b.placed, robot))
+    }
+  })
 })

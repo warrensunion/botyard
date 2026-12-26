@@ -251,6 +251,28 @@ describe('what a thing rests on', () => {
     const t = { ...empty, objects: [box('a', 1), arch] }
     expect(bottoms(edit(t, 'arch', drag(1, 0)))).toEqual({ a: 0, arch: 0 })
     expect(bottoms(edit(t, 'arch', drag(1, 0.05)))).toEqual({ a: 0, arch: 0.03 })
+    // Nudging what's under it keeps it there.
+    const under = edit(t, 'arch', drag(1, 0))
+    expect(bottoms(edit(under, 'a', drag(1.01, 0.01)))).toEqual({ a: 0, arch: 0 })
+  })
+
+  it('holds something that hangs down lower than it', () => {
+    // A cap on a box on a shelf, with a leg down past the box.
+    const part = (size: [number, number, number], pos: [number, number, number]) => ({ ...plain('box', empty).shape, size, pos })
+    const cap: Thing = { ...box('cap', 1, 0, 0.16), shape: part([0.03, 0.09, 0.02], [0, 0, -0.005]) as Thing['shape'], more: [part([0.03, 0.02, 0.06], [0, 0.035, -0.045])] as Thing['more'] }
+    for (const order of [[0, 1, 2], [2, 1, 0]]) {
+      const things = [weigh(box('shelf', 1, 0, 0.1), null), box('a', 1, 0, 0.13), cap]
+      const t = { ...empty, objects: order.map((i) => things[i]!) }
+      expect(bottoms(t)).toEqual({ shelf: 0.1, a: 0.13, cap: 0.1 })
+      expect(settle(t, [])).toBe(t)
+      const more = add(t, plain('ball', t))
+      expect(t.objects.map((o) => find(more, o.id))).toEqual(t.objects)
+      expect(bottoms(edit(t, 'shelf', (o) => stand(o, 0.2)))).toEqual({ shelf: 0.2, a: 0.23, cap: 0.2 })
+      // On the floor the leg is too long for the cap to reach the box.
+      const down = edit(t, 'a', drag(1.5, 0))
+      expect(bottom(down, 'a')).toBeCloseTo(0, 9)
+      expect(bottom(down, 'cap')).toBeCloseTo(0, 9)
+    }
   })
 
   it('doesn’t change when something on it is fixed, let go, or used instead of it', () => {

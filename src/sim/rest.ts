@@ -139,20 +139,41 @@ export interface Moved {
 
 const isLoose = (o: Thing) => o.mass !== undefined
 const top = (o: Solid) => boundsOf(o)[1][2]
-/** Lowest first, to a tenth of a millimetre so that rounding can't change the order. */
-const upwards = (things: Thing[]) => things.map((o) => ({ o, level: Math.round(boundsOf(o)[0][2] / NEAR) })).sort((a, b) => a.level - b.level).map(({ o }) => o)
+/** Whether any of one thing is over any of the other. */
+const over = (a: Solid, b: Solid) => pairs(a, [b]).some((p) => p.least <= NEAR && p.to() > -Infinity && p.to() <= NEAR)
+/**
+ * Whatever is under something else first, and then lowest first, to a tenth of a millimetre so that rounding can't change
+ * the order. Lowest first isn't enough by itself, because a thing can hang down past what holds it up.
+ */
+function upwards(things: Thing[]): Thing[] {
+  const left = things.map((o) => ({ o, level: Math.round(boundsOf(o)[0][2] / NEAR) })).sort((a, b) => a.level - b.level).map(({ o }) => o)
+  const known = new Map<string, boolean>()
+  const isOver = (a: Thing, b: Thing) => {
+    const key = `${a.id} ${b.id}`
+    if (!known.has(key)) known.set(key, over(a, b))
+    return known.get(key)!
+  }
+  const out: Thing[] = []
+  while (left.length) {
+    const next = left.findIndex((o) => !left.some((x) => x !== o && isOver(o, x) && !isOver(x, o)))
+    out.push(...left.splice(Math.max(0, next), 1))
+  }
+  return out
+}
 
 /** Everything standing on a thing, and on those. */
 function carriedBy(base: Thing, task: TaskFile): Set<string> {
   const held = new Map([[base.id, base]])
-  for (const o of upwards(task.objects.filter(isLoose))) {
-    if (!held.has(o.id) && pairs(o, [...held.values()]).some((p) => p.most >= -2 * NEAR && Math.abs(p.to()) <= 2 * NEAR)) held.set(o.id, o)
+  for (let before = 0; before !== held.size;) {
+    before = held.size
+    for (const o of task.objects) if (isLoose(o) && !held.has(o.id) && pairs(o, [...held.values()]).some((p) => p.most >= -2 * NEAR && Math.abs(p.to()) <= 2 * NEAR)) held.set(o.id, o)
   }
   held.delete(base.id)
   return new Set(held.keys())
 }
 
-function restAll(task: TaskFile, robot: readonly Solid[], moved?: Moved): Map<string, Rest> {
+/** Where every loose thing ends up. `order` is which to put down first, if that's known from another layout. */
+function restAll(task: TaskFile, robot: readonly Solid[], { moved, order }: { moved?: Moved | undefined; order?: string[] } = {}): Map<string, Rest> {
   const out = new Map<string, Rest>()
   const down = task.objects.filter((o) => !isLoose(o))
   const place = (o: Thing, up = 0) => {
@@ -160,28 +181,39 @@ function restAll(task: TaskFile, robot: readonly Solid[], moved?: Moved): Map<st
     down.push(at.thing)
     out.set(o.id, at)
   }
-  const was = moved?.was.objects.find((o) => o.id === (moved.instead ?? moved.id))
-  const now = task.objects.find((o) => o.id === moved?.id)
-  const carried = was ? carriedBy(was, moved!.was) : new Set<string>()
+  const loose = task.objects.filter(isLoose)
+  if (!moved) {
+    for (const o of order ? order.map((id) => loose.find((o) => o.id === id)!) : upwards(loose)) place(o)
+    return out
+  }
+
+  const was = moved.was.objects.find((o) => o.id === (moved.instead ?? moved.id))
+  const now = task.objects.find((o) => o.id === moved.id)
+  const carried = was ? carriedBy(was, moved.was) : new Set<string>()
   // It may have been standing on what it takes the place of.
   if (now) carried.delete(now.id)
-  const loose = upwards(task.objects.filter(isLoose))
-  for (const o of loose) if (o !== now && !carried.has(o.id)) place(o)
+  // Everything else stays, unless something fixed has been put where it was. Then it goes up, with what it holds.
+  const others = loose.filter((o) => o !== now && !carried.has(o.id))
+  const solid = [...robot, ...down]
+  const pushed = others.filter((o) => rest(o, [...solid, ...others.filter((x) => x !== o)], 0).thing !== o)
+  const going = new Set(pushed.flatMap((o) => [o.id, ...carriedBy(o, { ...task, objects: others })]))
+  down.push(...others.filter((o) => !going.has(o.id)))
+  for (const o of upwards(others.filter((o) => going.has(o.id)))) place(o)
   if (now && isLoose(now)) {
     // Something dragged goes on top of whatever it's dragged to, unless it was under that already.
     const dragged = was?.id === now.id && (was.pos[0] !== now.pos[0] || was.pos[1] !== now.pos[1])
-    const onto = dragged ? down.filter((o) => crosses(spread(now), spread(o)) && !(crosses(spread(was), spread(o)) && boundsOf(o)[0][2] >= top(was) - NEAR)) : []
+    const onto = dragged ? down.filter((o) => crosses(spread(now), spread(o)) && !over(o, was)) : []
     place(now, Math.max(0, ...onto.map((o) => top(o) - boundsOf(now)[0][2])))
   }
   // What it carries goes with it.
   const by = was && now ? [now.pos[0] - was.pos[0], now.pos[1] - was.pos[1], top(out.get(now.id)?.thing ?? now) - top(was)] as const : [0, 0, 0] as const
-  for (const o of loose) if (carried.has(o.id)) place(by[0] || by[1] ? { ...o, pos: [o.pos[0] + by[0], o.pos[1] + by[1], o.pos[2]] } : o, Math.max(0, by[2]))
+  for (const o of upwards(loose.filter((o) => carried.has(o.id)))) place(by[0] || by[1] ? { ...o, pos: [o.pos[0] + by[0], o.pos[1] + by[1], o.pos[2]] } : o, Math.max(0, by[2]))
   return out
 }
 
 /** Stands everything that can move on whatever is under it. Only what was changed, and what that holds up, should ever need it. */
 export function settle(task: TaskFile, robot: readonly Solid[], moved?: Moved): TaskFile {
-  const at = restAll(task, robot, moved)
+  const at = restAll(task, robot, { moved })
   const objects = task.objects.map((o) => at.get(o.id)?.thing ?? o)
   return objects.every((o, i) => o === task.objects[i]) ? task : { ...task, objects }
 }
@@ -192,9 +224,10 @@ export function settle(task: TaskFile, robot: readonly Solid[], moved?: Moved): 
  * air stay as far up.
  */
 export function layoutsOf(task: TaskFile, robot: Assembly): (next: TaskFile) => TaskFile | null {
+  const order = upwards(task.objects.filter(isLoose)).map((o) => o.id)
   const stand = (t: TaskFile) => {
     const solids = robotAt(robot, t.start)
-    return { at: restAll(t, solids), stuck: new Set(t.objects.filter((o) => !isLoose(o) && inside(o, solids)).map((o) => o.id)) }
+    return { at: restAll(t, solids, { order }), stuck: new Set(t.objects.filter((o) => !isLoose(o) && inside(o, solids)).map((o) => o.id)) }
   }
   const before = stand(task)
   return (next) => {

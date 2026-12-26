@@ -263,7 +263,8 @@ export class StageScene {
     if (by.lengthSq() > 0) {
       // The view stays put from here on, or it would jump to fit the new layout.
       this.moved = true
-      this.arranging?.onMove(thing.userData.thing as string, [by.x, by.y])
+      if (!this.arranging?.onMove(thing.userData.thing as string, [by.x, by.y])) thing.position.copy(from)
+      this.dirty = true
     }
     return true
   }

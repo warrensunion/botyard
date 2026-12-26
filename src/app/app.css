@@ -118,6 +118,7 @@ a { color: var(--mat); text-underline-offset: 2px; }
 .tabs button[aria-pressed='true'] { background: #fff; color: var(--ink); }
 .panel { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; }
 .panel-empty { color: var(--soft); }
+.panel .import-error { padding: 10px 12px; border-radius: 6px; background: #fbe9e7; color: var(--fault); }
 .code-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); }
 .code-head p { color: var(--soft); font-size: 13px; line-height: 1.3; }
 .editor { min-height: 0; overflow: hidden; background: #fff; }

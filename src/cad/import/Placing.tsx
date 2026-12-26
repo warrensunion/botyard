@@ -5,7 +5,7 @@ import { assemble } from '../../core/assembly.ts'
 import type { PartFile } from '../../core/format.ts'
 import type { Features } from '../features.ts'
 import { clashes } from './clash.ts'
-import { bestWay, movable, otherJaw, placesOn, putOn, putPair, roomAt, takeOff, type Placed, type Way } from './mount.ts'
+import { bestWay, movable, otherJaw, placesOn, putOn, putPair, roomAt, stillOn, takeOff, type Placed, type Way } from './mount.ts'
 import { BASE_COLOR, HOLD_COLOR, samePick, type Picked, type Preview } from './preview.ts'
 
 interface Choice { to: string; holds: string; base: Picked | null; face: Picked | null }
@@ -41,9 +41,8 @@ function PlacingOn({ bench, part, twin, features, preview, memory, onDone }: Pro
   const [paired, setPaired] = useState((placed?.placed.length ?? 2) > 1)
   const [problem, setProblem] = useState<string | null>(null)
 
-  // Starting over gives back a robot that never had this part, and another part can take its place.
-  const on = placed?.placed.some((p) => [part.id, twin?.id].includes(robot.parts[p.instance]?.part)) ? placed : null
-  const bare = on ? on.placed.reduceRight((r, p) => takeOff(r, p, example.robot), robot) : robot
+  const on = placed && stillOn(robot, placed.placed, part, twin) ? placed : null
+  const bare = on ? on.placed.reduceRight((r, p) => takeOff(r, library, p, example.robot), robot) : robot
   const holdable = movable(bare, library)
   /** The same choice, without anything this robot doesn't have. */
   const valid = (c: Choice): Choice => {
@@ -76,8 +75,8 @@ function PlacingOn({ bench, part, twin, features, preview, memory, onDone }: Pro
   const takeItOff = () => {
     try {
       assemble(bare, library)
-    } catch (e) {
-      return setProblem(`It can’t come off yet. ${(e as Error).message}`)
+    } catch {
+      return setProblem('It can’t come off yet. Another of your parts is on it, or is where the thing it holds should go, so take that off first')
     }
     bench.setRobot(bare)
     memory.delete(robot.name)

@@ -31,28 +31,32 @@ export default function WorldPanel({ bench, open }: PanelProps) {
   if (!all.current.has(example)) all.current.set(example, new Map())
   const loose = all.current.get(example)!
 
-  /** Stands everything up again after one thing changed. */
-  const set = (next: TaskFile, id: string, instead?: string) => {
+  /** Stands everything up again after one thing changed. False if it can't be changed like that. */
+  const set = (next: TaskFile, id: string, instead?: string): boolean => {
     const solids = robotAt(assemble(robot, library), next.start)
     const thing = next.objects.find((o) => o.id === id)
     // Something loose goes on top of the robot, but something fixed there would only throw it aside.
-    if (thing && thing.mass === undefined && inside(thing, solids)) return setProblem(`The ${id.replaceAll('-', ' ')} would be inside the robot like that, so it stays as it was`)
+    if (thing && thing.mass === undefined && inside(thing, solids)) {
+      setProblem(`The ${id.replaceAll('-', ' ')} would be inside the robot like that, so it stays as it was`)
+      return false
+    }
     setProblem(null)
     bench.setTask(settle(next, solids, { id, was: task, ...(instead ? { instead } : {}) }))
+    return true
   }
-  const edit = (id: string, next: Thing) => {
+  const edit = (id: string, next: Thing): boolean => {
     const o = task.objects.find((o) => o.id === id)!
     if (o.mass !== undefined && next.mass === undefined) loose.set(id, o)
-    set(change(task, id, next), id)
+    return set(change(task, id, next), id)
   }
   const add = (o: Thing | null) => {
     if (!o) return
     set(put(task, o), o.id)
     setChosen(o.id)
   }
-  const move = (id: string, [dx, dy]: [number, number]) => {
+  const move = (id: string, [dx, dy]: [number, number]): boolean => {
     const o = task.objects.find((o) => o.id === id)!
-    edit(id, { ...o, pos: [o.pos[0] + dx, o.pos[1] + dy, o.pos[2]] })
+    return edit(id, { ...o, pos: [o.pos[0] + dx, o.pos[1] + dy, o.pos[2]] })
   }
   const latest = useRef(move)
   latest.current = move

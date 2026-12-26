@@ -53,8 +53,8 @@ export interface Arranging {
   /** Things only move while the robot waits at the start. */
   movable: boolean
   onChoose: (id: string | null) => void
-  /** How far it was dragged, in metres. */
-  onMove: (id: string, by: [number, number]) => void
+  /** How far it was dragged, in metres. False if it has to stay where it was. */
+  onMove: (id: string, by: [number, number]) => boolean
 }
 
 export interface BenchApi {

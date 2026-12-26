@@ -40,6 +40,7 @@ export function NumberField({ label, value, unit = 'mm', min = -5000, max = 5000
             nudge((e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1))
           } else if (e.key === 'Enter') {
             if (measured && !bad) onChange(typed)
+            setDraft(null)
             e.currentTarget.select()
           } else if (e.key === 'Escape') setDraft(null)
         }}

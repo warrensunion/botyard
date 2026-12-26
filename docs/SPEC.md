@@ -141,8 +141,8 @@ now, and a few ways to change it: `open` a whole setup with its compiled program
   else moves. Something fixed can't be put inside the robot. A layout that would put one thing inside or on top of another, or start the robot
   inside something, is drawn again, in the end with smaller moves. With no room at all it's Layout 0.
 - **Changes last until the page is reloaded.** Each example is kept as it was left while another is open, with its own copy of any part of
-  the person's that's on its robot, because the places a part is held by are marked on the part. Taking one off puts back what the example came with there. A program still compiling is dropped when
-  something else goes on the bench.
+  the person's that's on its robot, because the places a part is held by are marked on the part. Taking one off puts back what
+  the example came with there. A program still compiling is dropped when something else goes on the bench.
 
 ## CAD
 

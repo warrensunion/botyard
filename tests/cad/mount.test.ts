@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, expect, test } from 'vitest'
 import { finish, openFile } from '../../src/cad/import/import.ts'
 import { clashes } from '../../src/cad/import/clash.ts'
-import { bestWay, boxesFrom, movable, placesOn, putOn, roomAt, takeOff, type Base, type Held } from '../../src/cad/import/mount.ts'
+import { bestWay, boxesFrom, movable, placesOn, putOn, roomAt, stillOn, takeOff, type Base, type Held } from '../../src/cad/import/mount.ts'
 import { toDataUrl, writeGlb } from '../../src/cad/glb.ts'
 import { makePart } from '../../src/cad/make-part.ts'
 import { assemble } from '../../src/core/assembly.ts'
@@ -88,11 +88,14 @@ test('starts clear of what is on the deck already, when it holds nothing', () =>
 
 test('takes it off again without undoing anything else', () => {
   const on = putOn(robot, LIBRARY, bracket, base, held, bestWay(robot, LIBRARY, bracket, base, held))
-  expect(takeOff(on.robot, on.placed, robot)).toEqual(robot)
+  const library = libraryWith([on.part])
+  expect(stillOn(on.robot, [on.placed], bracket)).toBe(true)
+  expect(stillOn(robot, [on.placed], bracket)).toBe(false)
+  expect(takeOff(on.robot, library, on.placed, robot)).toEqual(robot)
   const swapped = { ...on.robot, parts: { ...on.robot.parts, battery: { part: 'battery-2s-18650' } } }
-  expect(takeOff(swapped, on.placed, robot)).toEqual({ ...robot, parts: { ...robot.parts, battery: { part: 'battery-2s-18650' } } })
+  expect(takeOff(swapped, library, on.placed, robot)).toEqual({ ...robot, parts: { ...robot.parts, battery: { part: 'battery-2s-18650' } } })
   // Another robot, which never had it.
-  expect(takeOff(robot, on.placed, robot)).toBe(robot)
+  expect(takeOff(robot, library, on.placed, robot)).toBe(robot)
   // While it's on, no other part of theirs can take the sensor from it.
   expect(movable(on.robot, libraryWith([on.part])).map((m) => m.instance)).not.toContain('sensor')
 })
